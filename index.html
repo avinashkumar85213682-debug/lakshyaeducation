@@ -10,7 +10,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
   <!-- Font Awesome Icons -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-  <!-- Chart.js for Full-Year Monthly Admission & Fee Graph -->
+  <!-- Chart.js for Full-Year Monthly Admission & Fee Collection Graph -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <!-- Firebase Realtime Database SDK v9.23.0 Compat -->
   <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
@@ -22,15 +22,15 @@
       color: #0f172a;
     }
     @keyframes pulseRed {
-      0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.55); opacity: 1; }
-      50% { box-shadow: 0 0 0 7px rgba(239, 68, 68, 0); opacity: 0.72; }
+      0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); border-color: #ef4444; background-color: #fef2f2; }
+      50% { box-shadow: 0 0 0 10px rgba(239, 68, 68, 0); border-color: #b91c1c; background-color: #fee2e2; }
     }
-    @keyframes pulseGreen {
-      0%, 100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.55); opacity: 1; }
-      50% { box-shadow: 0 0 0 7px rgba(16, 185, 129, 0); opacity: 0.78; }
+    @keyframes bannerFlash {
+      0%, 100% { background-color: #dc2626; }
+      50% { background-color: #991b1b; }
     }
-    .blink-red { animation: pulseRed 1.6s infinite; }
-    .blink-green { animation: pulseGreen 1.8s infinite; }
+    .blink-alarm-card { animation: pulseRed 1.1s infinite; border-width: 2px !important; }
+    .blink-alarm-banner { animation: bannerFlash 1s infinite; }
     .tab-active {
       background: #f59e0b;
       color: #0f172a;
@@ -55,13 +55,23 @@
         z-index: 99999 !important;
         width: 350px !important;
       }
+      #welcomeKitPrintArea, #welcomeKitPrintArea * { visibility: visible !important; }
+      #welcomeKitPrintArea {
+        position: fixed !important;
+        left: 0 !important;
+        top: 0 !important;
+        width: 100% !important;
+        z-index: 99999 !important;
+        background: #ffffff !important;
+        padding: 24px !important;
+      }
     }
   </style>
 </head>
 <body class="pb-16 antialiased">
 
   <!-- Non-blocking Toast Notification Box -->
-  <div id="toastBox" class="fixed bottom-5 right-5 z-[180] hidden">
+  <div id="toastBox" class="fixed bottom-5 right-5 z-[200] hidden">
     <div class="bg-slate-900 text-white px-5 py-3.5 rounded-2xl shadow-2xl border border-amber-400 flex items-center gap-3">
       <i class="fa-solid fa-circle-check text-amber-400 text-lg"></i>
       <span id="toastText" class="text-xs sm:text-sm font-bold">डेटा लाइव सिंक हो गया!</span>
@@ -75,18 +85,41 @@
   <input type="file" id="admPhotoFileInput" accept="image/*" class="hidden" onchange="handleAdmissionImageFile(event)">
   <input type="file" id="admCamFileInput" accept="image/*" capture="environment" class="hidden" onchange="handleAdmissionImageFile(event)">
   <input type="file" id="testPaperFilesInput" accept="application/pdf,image/*" multiple class="hidden" onchange="handleTestPaperFiles(event)">
+  <input type="file" id="tourPhotoInput" accept="image/*" class="hidden" onchange="handleTourPhotoUpload(event)">
+
+  <!-- ==================== 24-HOUR TEST ALARM BLINKING TOP BAR ==================== -->
+  <div id="alarmTopBanner" class="hidden blink-alarm-banner text-white px-4 py-2.5 sticky top-0 z-50 shadow-xl border-b-2 border-amber-300">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5">
+        <span class="w-8 h-8 rounded-full bg-amber-400 text-slate-950 flex items-center justify-center font-black animate-bounce shrink-0">🔔</span>
+        <div class="text-xs sm:text-sm">
+          <p class="font-black uppercase tracking-wide">⚠️ आगामी परीक्षा अलर्ट (24 घंटे के अंदर टेस्ट है!)</p>
+          <p id="alarmBannerDetails" class="text-amber-200 font-bold text-xs">Test Details</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <button onclick="switchTab('tests')" class="bg-white text-slate-950 font-extrabold px-3 py-1.5 rounded-xl text-xs cursor-pointer shadow">
+          टेस्ट देखें
+        </button>
+        <button onclick="silenceBuzzerAlarm()" class="bg-amber-400 hover:bg-amber-300 text-slate-950 font-black px-3.5 py-1.5 rounded-xl text-xs cursor-pointer shadow-lg flex items-center gap-1.5">
+          🔇 बज़र बंद करें (Silence Buzzer)
+        </button>
+      </div>
+    </div>
+  </div>
 
   <!-- ==================== TOP EXECUTIVE HEADER ==================== -->
   <header class="bg-slate-900 text-white sticky top-0 z-40 shadow-xl border-b border-slate-800">
     <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-      <!-- Institute Logo & Title Display -->
+      <!-- Institute Logo (Clickable to Edit) & Title -->
       <div class="flex items-center gap-3 min-w-0">
-        <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-amber-400 to-orange-500 text-slate-950 font-black text-xl flex items-center justify-center shadow-lg shrink-0 overflow-hidden border-2 border-amber-300">
+        <div onclick="switchTab('settings')" title="लोगो या नाम बदलने के लिए क्लिक करें" class="cursor-pointer group relative w-12 h-12 rounded-2xl bg-gradient-to-br from-amber-400 to-orange-500 text-slate-950 font-black text-xl flex items-center justify-center shadow-lg shrink-0 overflow-hidden border-2 border-amber-300">
           <div id="headerLogoContainer" class="w-full h-full flex items-center justify-center">LE</div>
+          <span class="opacity-0 group-hover:opacity-100 transition absolute inset-0 bg-black/65 text-amber-300 text-[9px] font-extrabold flex items-center justify-center">EDIT</span>
         </div>
         <div class="min-w-0">
           <div class="flex items-center gap-2 flex-wrap">
-            <h1 id="headerInstituteTitle" class="text-lg md:text-xl font-extrabold tracking-tight uppercase truncate">
+            <h1 id="headerInstituteTitle" onclick="switchTab('settings')" class="cursor-pointer hover:text-amber-300 transition text-lg md:text-xl font-extrabold tracking-tight uppercase truncate">
               LAKSHYA EDUCATION
             </h1>
             <span id="cloudBadge" onclick="openCloudModal()" class="cursor-pointer px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-500/20 text-amber-300 border border-amber-400/40 flex items-center gap-1.5">
@@ -107,8 +140,8 @@
         <button onclick="shareClientWhatsApp()" class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-3.5 py-2 rounded-xl text-xs md:text-sm shadow flex items-center gap-1.5 transition cursor-pointer">
           📲 Client को Live लिंक भेजें
         </button>
-        <button onclick="openCloudModal()" class="bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold px-3 py-2 rounded-xl text-xs border border-slate-700 cursor-pointer">
-          ☁️ Cloud Settings
+        <button onclick="switchTab('settings')" class="bg-slate-800 hover:bg-slate-700 text-amber-300 font-bold px-3 py-2 rounded-xl text-xs border border-slate-700 cursor-pointer">
+          🎨 लोगो / वेलकम किट
         </button>
       </div>
     </div>
@@ -122,17 +155,20 @@
         <button onclick="switchTab('students')" id="tab-students" class="px-4 py-2 rounded-xl text-slate-300 hover:bg-slate-800 whitespace-nowrap cursor-pointer">
           🎓 स्टूडेंट्स बायोडाटा & ID
         </button>
+        <button onclick="switchTab('batches')" id="tab-batches" class="px-4 py-2 rounded-xl text-slate-300 hover:bg-slate-800 whitespace-nowrap cursor-pointer">
+          📚 बैच मैनेजर (Batches)
+        </button>
         <button onclick="switchTab('teachers')" id="tab-teachers" class="px-4 py-2 rounded-xl text-slate-300 hover:bg-slate-800 whitespace-nowrap cursor-pointer">
-          👨‍🏫 टीचर्स व सैलरी
+          👨‍🏫 टीचर्स व वेलकम किट
         </button>
         <button onclick="switchTab('tests')" id="tab-tests" class="px-4 py-2 rounded-xl text-slate-300 hover:bg-slate-800 whitespace-nowrap cursor-pointer">
-          🏆 टेस्ट, डेट व पेपर
+          🏆 टेस्ट, पेपर व अलार्म
         </button>
         <button onclick="switchTab('fees')" id="tab-fees" class="px-4 py-2 rounded-xl text-slate-300 hover:bg-slate-800 whitespace-nowrap cursor-pointer">
           💰 फीस व खर्च रिकॉर्ड
         </button>
         <button onclick="switchTab('settings')" id="tab-settings" class="px-4 py-2 rounded-xl text-slate-300 hover:bg-slate-800 whitespace-nowrap cursor-pointer">
-          ⚙️ संस्थान & लोगो सेटिंग्स
+          ⚙️ सेटिंग्स & वेलकम किट
         </button>
       </div>
     </nav>
@@ -141,7 +177,7 @@
   <!-- ==================== MAIN WORKSPACE ==================== -->
   <main class="max-w-7xl mx-auto px-4 pt-5 space-y-6">
 
-    <!-- ==================== TAB 1: CLEAN HOME DASHBOARD (ONLY KPI + BRANCH CARDS + FULL YEAR GRAPH) ==================== -->
+    <!-- ==================== TAB 1: CLEAN HOME DASHBOARD ==================== -->
     <section id="view-home" class="space-y-6">
 
       <!-- 1. 4 Top KPI Cards -->
@@ -164,7 +200,7 @@
         <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80">
           <p class="text-xs font-bold text-slate-500">बकाया फीस (Pending Dues)</p>
           <p id="kpiDue" class="text-2xl md:text-3xl font-black text-amber-600 mt-1">₹0</p>
-          <p id="kpiDueCount" class="text-xs text-rose-600 font-bold mt-1 blink-red inline-block px-1.5 rounded">0 स्टूडेंट्स बकाया</p>
+          <p id="kpiDueCount" class="text-xs text-rose-600 font-bold mt-1 inline-block px-1.5 rounded">0 स्टूडेंट्स बकाया</p>
         </div>
       </div>
 
@@ -172,7 +208,7 @@
       <div class="bg-gradient-to-r from-slate-900 via-slate-800 to-slate-900 text-white rounded-2xl p-4 shadow-md flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 class="font-extrabold text-base md:text-lg flex items-center gap-2">🏢 ब्रांच के अनुसार लाइव रिपोर्ट (Branch-Wise Control)</h2>
-          <p class="text-xs text-slate-300">किसी भी ब्रांच कार्ड पर क्लिक करके उसके <b>स्टूडेंट्स, बैच, टीचर्स, टेस्ट पेपर व टॉपर्स</b> देखें या <b>Boys / Girls</b> पर क्लिक करें।</p>
+          <p class="text-xs text-slate-300">किसी भी ब्रांच कार्ड पर क्लिक करके केवल उस ब्रांच के <b>स्टूडेंट्स, बैच, टीचर्स, टेस्ट पेपर व टॉपर्स</b> देखें या <b>Boys / Girls</b> पर क्लिक करें।</p>
         </div>
         <div class="flex items-center gap-2 flex-wrap">
           <button id="quickAdmB1Btn" onclick="openAdmissionModal('Branch 1')" class="bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold px-3.5 py-2 rounded-xl text-xs shadow cursor-pointer">
@@ -184,7 +220,7 @@
         </div>
       </div>
 
-      <!-- 3. Two Interactive Branch Cards (Opens Dedicated Branch Detail View on Click) -->
+      <!-- 3. Two Interactive Branch Cards -->
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
         <!-- Branch 1 Card -->
         <div id="card-Branch 1" onclick="openBranchWorkspace('Branch 1')" class="card-hover cursor-pointer bg-white rounded-3xl overflow-hidden shadow-md border-2 border-slate-900">
@@ -311,9 +347,73 @@
         <div id="monthlyBreakdownStrip" class="grid grid-cols-3 sm:grid-cols-6 lg:grid-cols-12 gap-2 pt-2 border-t border-slate-100"></div>
       </div>
 
+      <!-- 5. HOME PAGE COACHING TOUR GALLERY & ONE-CLICK BROADCAST NOTICE BOARD -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <!-- Left: Coaching Tour / Memorable Moments Photo Gallery -->
+        <div class="bg-white rounded-3xl p-5 md:p-6 shadow-md border border-slate-200 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+            <div>
+              <h3 class="text-base md:text-lg font-black text-slate-900">📸 कोचिंग टूर / यादगार पल गैलरी</h3>
+              <p class="text-xs text-slate-500">कोचिंग ग्रुप टूर, सेमिनार या समारोह की यादगार फ़ोटो अपलोड करें व शेयर करें</p>
+            </div>
+            <button onclick="openTourPhotoPrompt()" class="bg-indigo-600 hover:bg-indigo-500 text-white font-extrabold px-3.5 py-2 rounded-xl text-xs cursor-pointer shadow flex items-center gap-1.5">
+              <i class="fa-solid fa-camera"></i> + टूर फ़ोटो अपलोड
+            </button>
+          </div>
+
+          <div id="tourUploadBox" class="hidden bg-indigo-50/70 border border-indigo-200 rounded-2xl p-3.5 space-y-2.5">
+            <input id="tourCaptionInput" type="text" placeholder="यादगार पल का शीर्षक लिखें (जैसे: राजगीर शैक्षणिक टूर 2026)" class="w-full border border-slate-300 bg-white rounded-xl px-3 py-2 text-xs font-semibold">
+            <div class="flex items-center gap-2">
+              <button type="button" onclick="document.getElementById('tourPhotoInput').click()" class="flex-1 bg-slate-900 text-amber-400 font-bold py-2 rounded-xl text-xs cursor-pointer">
+                🖼️ गैलरी से फ़ोटो चुनें व अपलोड करें
+              </button>
+              <button type="button" onclick="document.getElementById('tourUploadBox').classList.add('hidden')" class="bg-white text-slate-600 border px-3 py-2 rounded-xl text-xs font-bold cursor-pointer">
+                रद्द
+              </button>
+            </div>
+          </div>
+
+          <div id="tourGalleryGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-80 overflow-y-auto pr-1"></div>
+        </div>
+
+        <!-- Right: One-Click Broadcast Notice to All Students & Teachers -->
+        <div class="bg-white rounded-3xl p-5 md:p-6 shadow-md border border-slate-200 space-y-4 flex flex-col justify-between">
+          <div class="space-y-3">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div>
+                <h3 class="text-base md:text-lg font-black text-slate-900">📢 सूचना बोर्ड & 1-क्लिक ब्रॉडकास्ट</h3>
+                <p class="text-xs text-slate-500">यहाँ नोटिस लिखें या एडिट करें और एक क्लिक में सभी स्टूडेंट्स व टीचर्स को भेजें</p>
+              </div>
+              <span id="broadcastLastTime" class="text-[11px] font-bold bg-emerald-50 text-emerald-700 px-2.5 py-1 rounded-full border border-emerald-200">
+                Live Notice
+              </span>
+            </div>
+
+            <div>
+              <label class="block text-xs font-extrabold text-slate-700 mb-1">सूचना / संदेश लिखें या एडिट करें (Hindi / English):</label>
+              <textarea id="homeBroadcastTextarea" rows="4" class="w-full border-2 border-amber-300 focus:border-amber-500 focus:outline-none rounded-2xl p-3.5 text-xs sm:text-sm font-semibold text-slate-800 bg-amber-50/30" placeholder="सभी स्टूडेंट्स और टीचर्स को सूचित किया जाता है कि..."></textarea>
+            </div>
+          </div>
+
+          <div class="space-y-2.5 pt-1">
+            <div class="flex flex-wrap gap-2">
+              <button onclick="saveBroadcastNotice()" class="bg-slate-900 hover:bg-slate-800 text-amber-400 font-extrabold px-4 py-2.5 rounded-xl text-xs cursor-pointer">
+                💾 नोटिस सेव / अपडेट करें
+              </button>
+              <button onclick="openOneClickBroadcastModal()" class="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold px-4 py-2.5 rounded-xl text-xs sm:text-sm shadow-lg cursor-pointer flex items-center justify-center gap-2">
+                <i class="fa-solid fa-bullhorn"></i> एक क्लिक में सभी स्टूडेंट्स व टीचर्स को भेजें
+              </button>
+            </div>
+            <p id="broadcastTargetCount" class="text-[11px] text-slate-500 font-semibold text-center">
+              लक्ष्य प्राप्तकर्ता: 50 स्टूडेंट्स + 10 टीचर्स (कुल 60 सदस्य)
+            </p>
+          </div>
+        </div>
+      </div>
+
     </section>
 
-    <!-- ==================== DEDICATED BRANCH DETAIL VIEW (OPENS WHEN CLICKING BRANCH CARD) ==================== -->
+    <!-- ==================== DEDICATED BRANCH DETAIL VIEW ==================== -->
     <section id="view-branch-detail" class="hidden space-y-6">
       <div class="bg-slate-900 text-white rounded-3xl p-5 shadow-lg flex flex-wrap items-center justify-between gap-3">
         <div class="flex items-center gap-3">
@@ -329,13 +429,15 @@
           <button onclick="openAdmissionModal(activeBranchDetailId)" class="bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold px-3.5 py-2 rounded-xl text-xs cursor-pointer">
             ➕ इस ब्रांच में नया एडमिशन
           </button>
+          <button onclick="openBatchModal(activeBranchDetailId)" class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold px-3.5 py-2 rounded-xl text-xs cursor-pointer">
+            📚 नया बैच बनाएं
+          </button>
           <button onclick="openTestModal(activeBranchDetailId)" class="bg-indigo-600 hover:bg-indigo-500 text-white font-bold px-3.5 py-2 rounded-xl text-xs cursor-pointer">
-            📄 इस ब्रांच में टेस्ट पेपर अपलोड
+            📄 टेस्ट पेपर अपलोड
           </button>
         </div>
       </div>
 
-      <!-- Branch Batches/Teachers & Branch Tests/Toppers -->
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
         <div class="bg-white rounded-3xl p-5 shadow-sm border border-slate-200">
           <h3 class="font-extrabold text-sm text-slate-900 mb-3 flex items-center gap-2">
@@ -346,17 +448,16 @@
 
         <div class="bg-white rounded-3xl p-5 shadow-sm border border-slate-200">
           <h3 class="font-extrabold text-sm text-slate-900 mb-3 flex items-center gap-2">
-            <i class="fa-solid fa-trophy text-amber-600"></i> इस ब्रांच के टेस्ट पेपर (PDF/JPG) व टॉपर्स
+            <i class="fa-solid fa-trophy text-amber-600"></i> इस ब्रांच के टेस्ट पेपर (PDF/JPG), अलार्म व टॉपर्स
           </h3>
           <div id="bdTestsList" class="space-y-2.5"></div>
         </div>
       </div>
 
-      <!-- Branch Students List with Gender Toggle -->
       <div class="bg-white rounded-3xl p-5 shadow-sm border border-slate-200 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-3 border-b pb-3">
           <div>
-            <h3 id="bdStudentsHeading" class="font-extrabold text-base text-slate-900">इस ब्रांच के स्टूडेंट्स (नाम पर क्लिक करें → बायोडाटा व ID कार्ड)</h3>
+            <h3 id="bdStudentsHeading" class="font-extrabold text-base text-slate-900">इस ब्रांच के स्टूडेंट्स</h3>
             <p class="text-xs text-slate-500">केवल इसी ब्रांच के छात्र यहाँ दिखाई दे रहे हैं</p>
           </div>
           <div class="flex items-center gap-2">
@@ -392,27 +493,48 @@
       <div id="allStudentsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
     </section>
 
-    <!-- ==================== TAB 3: TEACHERS & SALARY ==================== -->
+    <!-- ==================== TAB 3: NEW BATCH CREATOR & TEACHER ASSIGNMENT ==================== -->
+    <section id="view-batches" class="hidden space-y-5">
+      <div class="bg-white p-5 rounded-3xl shadow-sm border border-slate-200 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="font-extrabold text-lg">📚 बैच मैनेजर (Start/End Date, टीचर लिस्ट व WhatsApp Share)</h2>
+          <p class="text-xs text-slate-500">नया बैच बनाएं, उसकी शुरू और समाप्ति तारीख़ डालें, टीचर्स लिस्ट से टीचर्स चुनें और एक क्लिक में शेयर करें</p>
+        </div>
+        <button onclick="openBatchModal()" class="bg-slate-900 hover:bg-slate-800 text-amber-400 font-extrabold px-4 py-2.5 rounded-xl text-sm cursor-pointer shadow-lg">
+          ➕ नया बैच जोड़ें (Create New Batch)
+        </button>
+      </div>
+
+      <div id="batchesManagerGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+    </section>
+
+    <!-- ==================== TAB 4: TEACHERS & WELCOME KIT ==================== -->
     <section id="view-teachers" class="hidden space-y-4">
       <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 class="font-extrabold text-lg">👨‍🏫 अनुभवी शिक्षक टीम (10 Teachers)</h2>
-          <p class="text-xs text-slate-500">टीचर की सैलरी स्टेटस या छुट्टी (Leave) बदलें — सभी डिवाइस पर तुरंत लाइव सिंक होगा</p>
+          <h2 class="font-extrabold text-lg">👨‍🏫 अनुभवी शिक्षक टीम व वेलकम किट PDF</h2>
+          <p class="text-xs text-slate-500">नया टीचर जोड़ने पर तुरंत हिंदी वेलकम किट PDF तैयार होती है — किसी भी टीचर की वेलकम किट फिर से देखें/भेजें</p>
         </div>
+        <button onclick="openNewTeacherModal()" class="bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold px-4 py-2.5 rounded-xl text-sm shadow cursor-pointer">
+          ➕ नया टीचर जोड़ें (Add Teacher + Welcome Kit)
+        </button>
       </div>
       <div id="teachersGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
     </section>
 
-    <!-- ==================== TAB 4: TESTS, UNLIMITED PDF/JPG PAPERS & TOPPERS ==================== -->
+    <!-- ==================== TAB 5: TESTS, UNLIMITED PDF/JPG PAPERS, EDIT, SHARE & 24H BUZZER ==================== -->
     <section id="view-tests" class="hidden space-y-5">
       <div class="bg-white p-5 rounded-3xl shadow-sm border border-slate-200 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 class="font-extrabold text-lg">🏆 ब्रांच-वार टेस्ट पेपर (PDF / JPG Unlimited Pages) व टॉपर्स</h2>
-          <p class="text-xs text-slate-500">हर ब्रांच के टेस्ट पेपर अलग-अलग दिखाई देते हैं — गैलरी से कितनी भी JPG फोटो या PDF अपलोड करें</p>
+          <h2 class="font-extrabold text-lg">🏆 टेस्ट पेपर शेड्यूलर (PDF/JPG), एडिट, शेयर व 24h अलार्म बज़र</h2>
+          <p class="text-xs text-slate-500">आगामी परीक्षा (जैसे 4 दिन बाद की तारीख़ व समय) जोड़ें — 24 घंटे पहले कार्ड ब्लिंक होगा और बज़र बजेगा</p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
+          <button onclick="silenceBuzzerAlarm()" class="bg-rose-100 hover:bg-rose-200 text-rose-700 font-extrabold px-3.5 py-2.5 rounded-xl text-xs cursor-pointer">
+            🔇 बज़र बंद करें
+          </button>
           <button onclick="openTestModal()" class="bg-slate-900 hover:bg-slate-800 text-amber-400 font-extrabold px-4 py-2.5 rounded-xl text-sm cursor-pointer shadow-lg">
-            📄 टेस्ट पेपर अपलोड करें (PDF / JPG)
+            📄 नया टेस्ट / पेपर जोड़ें (PDF / JPG)
           </button>
         </div>
       </div>
@@ -420,22 +542,22 @@
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div class="bg-white rounded-3xl p-5 shadow-sm border border-slate-200">
           <div class="flex items-center justify-between mb-3 pb-2 border-b">
-            <h3 id="testsTabHeadingB1" class="font-extrabold text-base text-slate-900">ब्रांच 1: पानी टंकी के पास — टेस्ट पेपर व टॉपर्स</h3>
-            <button onclick="openTestModal('Branch 1')" class="text-xs font-bold bg-amber-100 text-amber-900 px-2.5 py-1 rounded-lg cursor-pointer">+ अपलोड</button>
+            <h3 id="testsTabHeadingB1" class="font-extrabold text-base text-slate-900">ब्रांच 1: पानी टंकी के पास — टेस्ट पेपर व अलार्म</h3>
+            <button onclick="openTestModal('Branch 1')" class="text-xs font-bold bg-amber-100 text-amber-900 px-2.5 py-1 rounded-lg cursor-pointer">+ जोड़ें</button>
           </div>
           <div id="tabTestsBranch1" class="space-y-3"></div>
         </div>
         <div class="bg-white rounded-3xl p-5 shadow-sm border border-slate-200">
           <div class="flex items-center justify-between mb-3 pb-2 border-b">
-            <h3 id="testsTabHeadingB2" class="font-extrabold text-base text-slate-900">ब्रांच 2: हाई स्कूल के पास — टेस्ट पेपर व टॉपर्स</h3>
-            <button onclick="openTestModal('Branch 2')" class="text-xs font-bold bg-sky-100 text-sky-900 px-2.5 py-1 rounded-lg cursor-pointer">+ अपलोड</button>
+            <h3 id="testsTabHeadingB2" class="font-extrabold text-base text-slate-900">ब्रांच 2: हाई स्कूल के पास — टेस्ट पेपर व अलार्म</h3>
+            <button onclick="openTestModal('Branch 2')" class="text-xs font-bold bg-sky-100 text-sky-900 px-2.5 py-1 rounded-lg cursor-pointer">+ जोड़ें</button>
           </div>
           <div id="tabTestsBranch2" class="space-y-3"></div>
         </div>
       </div>
     </section>
 
-    <!-- ==================== TAB 5: FEES & EXPENSE LEDGER ==================== -->
+    <!-- ==================== TAB 6: FEES & EXPENSE LEDGER ==================== -->
     <section id="view-fees" class="hidden space-y-5">
       <div class="bg-white rounded-3xl p-5 shadow-sm border border-slate-200 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-3 border-b pb-3">
@@ -453,14 +575,14 @@
       </div>
     </section>
 
-    <!-- ==================== TAB 6: SETTINGS, BRANDING & LOGO ==================== -->
+    <!-- ==================== TAB 7: SETTINGS, CUSTOM LOGO & WELCOME KIT EDITOR ==================== -->
     <section id="view-settings" class="hidden space-y-6">
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <!-- Institute Name, Tagline, Branch Names & Custom Logo Card -->
+        <!-- Institute Logo & Name Editor -->
         <div class="bg-white rounded-3xl p-6 shadow-sm border border-slate-200 space-y-4">
           <div class="border-b pb-3">
-            <h2 class="text-lg font-black text-slate-900">✏️ संस्थान का नाम, ब्रांच व लोगो सेटिंग</h2>
-            <p class="text-xs text-slate-500">यहाँ से बदला गया नाम और लोगो होम पेज हेडर व सभी ID कार्ड्स पर लाइव अपडेट हो जाएगा</p>
+            <h2 class="text-lg font-black text-slate-900">🎨 कोचिंग लोगो व संस्थान का नाम बदलें</h2>
+            <p class="text-xs text-slate-500">यहाँ से अपलोड किया गया लोगो और नाम हेडर, ID कार्ड व वेलकम किट PDF पर दिखेगा</p>
           </div>
 
           <div class="flex items-center gap-4 bg-slate-50 p-4 rounded-2xl border border-slate-200">
@@ -468,10 +590,10 @@
               LE
             </div>
             <div class="space-y-2 flex-1">
-              <p class="text-xs font-extrabold text-slate-800">कोचिंग का अपना लोगो अपलोड करें</p>
+              <p class="text-xs font-extrabold text-slate-800">कोचिंग का अपना लोगो अपलोड या एडिट करें</p>
               <div class="flex flex-wrap gap-2">
                 <button type="button" onclick="document.getElementById('logoFileInput').click()" class="bg-slate-900 hover:bg-slate-800 text-amber-400 font-bold px-3.5 py-2 rounded-xl text-xs cursor-pointer">
-                  <i class="fa-solid fa-upload mr-1"></i> गैलरी से लोगो चुनें
+                  <i class="fa-solid fa-upload mr-1"></i> नया लोगो अपलोड करें
                 </button>
                 <button type="button" onclick="resetCustomLogo()" class="bg-rose-100 hover:bg-rose-200 text-rose-700 font-bold px-3 py-2 rounded-xl text-xs cursor-pointer">
                   डिफ़ॉल्ट
@@ -505,52 +627,49 @@
           </form>
         </div>
 
-        <!-- Cloud Sync & Client Live WhatsApp Share Card -->
-        <div class="bg-white rounded-3xl p-6 shadow-sm border border-slate-200 space-y-5">
+        <!-- Customizable Hindi Welcome Kit PDF Template Editor -->
+        <div class="bg-white rounded-3xl p-6 shadow-sm border border-slate-200 space-y-4">
           <div class="border-b pb-3">
-            <h2 class="text-lg font-black text-slate-900">☁️ Firebase Cloud Live & Client Share</h2>
-            <p class="text-xs text-slate-500">सभी डिवाइस (Admin और Client फ़ोन) के बीच 100% रियल-टाइम डेटा सिंक</p>
+            <h2 class="text-lg font-black text-slate-900">📜 हिंदी वेलकम किट PDF टेम्पलेट एडिट करें</h2>
+            <p class="text-xs text-slate-500">नए एडमिशन या नए टीचर को भेजी जाने वाली हिंदी वेलकम किट में क्या लिखना है, यहाँ से एडिट करें</p>
           </div>
 
-          <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 space-y-2">
-            <p class="text-xs font-extrabold text-emerald-900">🟢 Active Firebase Realtime Database URL:</p>
-            <p id="settingsCloudUrlText" class="text-xs font-bold text-emerald-700 break-all">https://lakshyaeducation-68983-default-rtdb.firebaseio.com</p>
-          </div>
-
-          <div class="space-y-2">
-            <label class="block font-bold text-xs text-slate-700">क्लाइंट को सीधे Live Portal लिंक भेजें (WhatsApp):</label>
-            <button onclick="shareClientWhatsApp()" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold py-3 rounded-2xl shadow flex items-center justify-center gap-2 text-sm cursor-pointer">
-              <i class="fa-brands fa-whatsapp text-lg"></i> Client को WhatsApp पर Live लिंक भेजें
-            </button>
-          </div>
-
-          <div class="pt-3 border-t space-y-2.5">
-            <label class="block font-bold text-xs text-slate-700">यदि दूसरा Firebase Database URL बदलना हो:</label>
-            <input id="customDbUrlInput" type="text" placeholder="https://lakshyaeducation-68983-default-rtdb.firebaseio.com" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs">
-            <div class="flex gap-2">
-              <button onclick="saveCustomDbUrl()" class="flex-1 bg-slate-900 text-amber-400 font-bold py-2.5 rounded-xl text-xs cursor-pointer">URL अपडेट करें</button>
-              <button onclick="resetDemoToCloud()" class="bg-rose-100 hover:bg-rose-200 text-rose-700 font-bold px-3.5 py-2.5 rounded-xl text-xs cursor-pointer">50 Demo डेटा री-सिंक करें</button>
+          <form onsubmit="saveWelcomeKitTemplates(event)" class="space-y-3 text-xs sm:text-sm">
+            <div>
+              <label class="block font-extrabold text-xs text-slate-700 mb-1">1. स्टूडेंट वेलकम किट संदेश व नियम (Hindi):</label>
+              <textarea id="studentWelcomeTplInput" rows="4" class="w-full border border-slate-300 rounded-xl p-2.5 text-xs font-medium"></textarea>
             </div>
-          </div>
+            <div>
+              <label class="block font-extrabold text-xs text-slate-700 mb-1">2. टीचर वेलकम किट संदेश व निर्देश (Hindi):</label>
+              <textarea id="teacherWelcomeTplInput" rows="4" class="w-full border border-slate-300 rounded-xl p-2.5 text-xs font-medium"></textarea>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button type="submit" class="flex-1 bg-slate-900 hover:bg-slate-800 text-amber-400 font-extrabold py-2.5 rounded-xl text-xs cursor-pointer">
+                💾 वेलकम किट टेम्पलेट सेव करें
+              </button>
+              <button type="button" onclick="previewSampleWelcomeKit()" class="bg-indigo-100 hover:bg-indigo-200 text-indigo-800 font-bold px-3.5 py-2.5 rounded-xl text-xs cursor-pointer">
+                👁️ प्रीव्यू देखें
+              </button>
+            </div>
+          </form>
         </div>
       </div>
     </section>
 
   </main>
 
-  <!-- ==================== MODAL 1: NEW ADMISSION (CAMERA & GALLERY PHOTO AT TOP) ==================== -->
+  <!-- ==================== MODAL 1: NEW ADMISSION (CAMERA & GALLERY PHOTO + AUTO WELCOME KIT) ==================== -->
   <div id="admissionModal" class="hidden fixed inset-0 bg-slate-950/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
     <div class="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl space-y-4 max-h-[92vh] overflow-y-auto">
       <div class="flex items-center justify-between border-b pb-3">
         <div>
           <h3 class="text-lg font-black text-slate-900">नया स्टूडेंट एडमिशन फॉर्म (New Admission)</h3>
-          <p class="text-[11px] text-slate-500">एडमिशन के समय ही कैमरा या गैलरी से फोटो अपलोड करें</p>
+          <p class="text-[11px] text-slate-500">सेव करते ही स्टूडेंट की हिंदी वेलकम किट PDF खुल जाएगी</p>
         </div>
         <button onclick="closeModal('admissionModal')" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 font-bold cursor-pointer">✕</button>
       </div>
 
       <form onsubmit="submitAdmission(event)" class="space-y-4 text-sm">
-        <!-- PROMINENT STUDENT PHOTO UPLOAD / LIVE CAMERA SECTION AT TOP -->
         <div class="bg-gradient-to-r from-amber-50 via-orange-50/70 to-indigo-50/70 border-2 border-amber-300 rounded-2xl p-4 flex flex-col sm:flex-row items-center gap-4 shadow-sm">
           <div class="relative shrink-0">
             <img id="admPhotoPreview" src="" alt="Student Photo Preview" class="w-24 h-24 rounded-2xl object-cover border-2 border-amber-500 bg-white shadow-md">
@@ -560,24 +679,22 @@
           </div>
           <div class="space-y-2 flex-1 text-center sm:text-left">
             <p class="text-xs sm:text-sm font-black text-slate-900">📸 स्टूडेंट की पासपोर्ट फोटो अपलोड करें</p>
-            <p class="text-[11px] text-slate-600 leading-relaxed">सीधे लाइव कैमरा से फोटो खींचें या मोबाइल/कंप्यूटर गैलरी से चुनें (ID कार्ड व बायोडाटा में अपने आप जुड़ जाएगी)</p>
             <div class="flex flex-wrap justify-center sm:justify-start gap-2 pt-0.5">
-              <button type="button" onclick="openLiveCamera('admission')" class="bg-slate-900 hover:bg-slate-800 text-amber-400 font-extrabold px-3 py-2 rounded-xl text-xs cursor-pointer shadow flex items-center gap-1.5">
-                <i class="fa-solid fa-camera"></i> 📷 कैमरा से फोटो खींचें
+              <button type="button" onclick="openLiveCamera('admission')" class="bg-slate-900 hover:bg-slate-800 text-amber-400 font-extrabold px-3 py-2 rounded-xl text-xs cursor-pointer shadow">
+                📷 कैमरा से फोटो
               </button>
-              <button type="button" onclick="document.getElementById('admPhotoFileInput').click()" class="bg-indigo-600 hover:bg-indigo-500 text-white font-extrabold px-3 py-2 rounded-xl text-xs cursor-pointer shadow flex items-center gap-1.5">
-                <i class="fa-solid fa-image"></i> 🖼️ गैलरी से फोटो चुनें
+              <button type="button" onclick="document.getElementById('admPhotoFileInput').click()" class="bg-indigo-600 hover:bg-indigo-500 text-white font-extrabold px-3 py-2 rounded-xl text-xs cursor-pointer shadow">
+                🖼️ गैलरी से फोटो
               </button>
-              <button type="button" id="admClearPhotoBtn" onclick="clearAdmissionPhoto()" class="hidden bg-rose-100 hover:bg-rose-200 text-rose-700 font-bold px-2.5 py-2 rounded-xl text-xs cursor-pointer">
-                ✕ हटाएं
+              <button type="button" id="admClearPhotoBtn" onclick="clearAdmissionPhoto()" class="hidden bg-rose-100 text-rose-700 font-bold px-2.5 py-2 rounded-xl text-xs cursor-pointer">
+                ✕
               </button>
             </div>
           </div>
         </div>
 
-        <!-- Branch Radio Tick Selection -->
         <div>
-          <label class="block font-extrabold text-slate-700 mb-1.5">1. ब्रांच चुनें (जिस पर टिक करेंगे, छात्र स्वतः उसी में जाएगा) *</label>
+          <label class="block font-extrabold text-slate-700 mb-1.5">1. ब्रांच चुनें *</label>
           <div class="grid grid-cols-2 gap-3">
             <label class="cursor-pointer border-2 border-amber-400 bg-amber-50/60 rounded-2xl p-3 flex items-center gap-2.5">
               <input type="radio" name="admBranch" value="Branch 1" checked class="w-4 h-4 accent-amber-500">
@@ -624,14 +741,10 @@
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label class="block font-bold text-xs text-slate-600 mb-1">बैच / कोर्स चुनें *</label>
-            <select id="admBatch" class="w-full border border-slate-300 rounded-xl px-3 py-2 font-semibold">
-              <option value="Bihar Police Target (07:00 AM)">Bihar Police Target (07:00 AM)</option>
-              <option value="SSC & Railway Foundation (10:00 AM)">SSC & Railway Foundation (10:00 AM)</option>
-              <option value="BSSC & BPSC Special (04:00 PM)">BSSC & BPSC Special (04:00 PM)</option>
-            </select>
+            <select id="admBatch" class="w-full border border-slate-300 rounded-xl px-3 py-2 font-semibold"></select>
           </div>
           <div>
-            <label class="block font-bold text-xs text-slate-600 mb-1">एडमिशन तारीख़ (Date) *</label>
+            <label class="block font-bold text-xs text-slate-600 mb-1">एडमिशन तारीख़ *</label>
             <input id="admDate" required type="date" class="w-full border border-slate-300 rounded-xl px-3 py-2 font-semibold">
           </div>
         </div>
@@ -653,88 +766,184 @@
         </div>
 
         <button type="submit" class="w-full bg-slate-900 hover:bg-slate-800 text-amber-400 font-extrabold py-3 rounded-2xl shadow-lg cursor-pointer">
-          ✅ एडमिशन व फोटो सेव करें और लाइव सिंक करें
+          ✅ एडमिशन सेव करें व हिंदी वेलकम किट PDF खोलें
         </button>
       </form>
     </div>
   </div>
 
-  <!-- ==================== MODAL 2: STUDENT BIODATA + CAMERA/GALLERY PHOTO + EDIT + ID CARD ==================== -->
-  <div id="biodataModal" class="hidden fixed inset-0 bg-slate-950/75 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-    <div class="bg-white rounded-3xl max-w-3xl w-full p-6 shadow-2xl space-y-5 max-h-[92vh] overflow-y-auto">
+  <!-- ==================== MODAL 2: ADD NEW TEACHER (+ AUTO WELCOME KIT PDF) ==================== -->
+  <div id="teacherModal" class="hidden fixed inset-0 bg-slate-950/75 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4">
       <div class="flex items-center justify-between border-b pb-3">
-        <h3 class="text-lg font-black text-slate-900">स्टूडेंट बायोडाटा, कैमरा/गैलरी फोटो, एडिट व ID कार्ड</h3>
-        <button onclick="closeModal('biodataModal')" class="w-8 h-8 rounded-full bg-slate-100 font-bold cursor-pointer">✕</button>
+        <h3 class="text-lg font-black text-slate-900">👨‍🏫 नया टीचर जोड़ें (Add New Teacher)</h3>
+        <button onclick="closeModal('teacherModal')" class="w-8 h-8 rounded-full bg-slate-100 font-bold cursor-pointer">✕</button>
       </div>
-      <div id="biodataContent"></div>
-    </div>
-  </div>
-
-  <!-- ==================== MODAL 3: LIVE WEBCAM / PHONE CAMERA CAPTURE MODAL ==================== -->
-  <div id="cameraModal" class="hidden fixed inset-0 bg-slate-950/85 backdrop-blur-sm z-[70] flex items-center justify-center p-4">
-    <div class="bg-white rounded-3xl max-w-md w-full p-5 shadow-2xl space-y-4">
-      <div class="flex items-center justify-between border-b pb-2.5">
-        <h3 class="text-base font-black text-slate-900"><i class="fa-solid fa-camera text-amber-500 mr-1.5"></i> लाइव कैमरा से फोटो खींचें</h3>
-        <button onclick="closeLiveCamera()" class="w-8 h-8 rounded-full bg-slate-100 font-bold cursor-pointer">✕</button>
-      </div>
-
-      <!-- Live Video Stream View -->
-      <div id="cameraLiveContainer" class="space-y-3">
-        <div class="relative rounded-2xl overflow-hidden bg-slate-900 aspect-square flex items-center justify-center">
-          <video id="webcamVideo" autoplay playsinline class="w-full h-full object-cover"></video>
-          <div class="absolute inset-6 border-2 border-dashed border-amber-400/85 rounded-2xl pointer-events-none"></div>
+      <form onsubmit="submitNewTeacher(event)" class="space-y-3 text-sm">
+        <div>
+          <label class="block font-bold text-xs text-slate-600 mb-1">टीचर का नाम *</label>
+          <input id="tchName" required type="text" placeholder="जैसे: डॉ. प्रकाश वर्मा सर" class="w-full border border-slate-300 rounded-xl px-3 py-2 font-semibold">
         </div>
-        <p class="text-xs text-slate-500 text-center">चेहरे को फ्रेम के बीच रखकर <b>"📸 फोटो खींचें"</b> दबाएं।</p>
-        <div class="flex gap-2.5">
-          <button type="button" onclick="captureWebcamPreview()" class="flex-1 bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold py-3 rounded-2xl shadow cursor-pointer">
-            📸 फोटो खींचें (Capture)
-          </button>
-          <button type="button" onclick="switchWebcamFacingMode()" class="bg-slate-200 hover:bg-slate-300 text-slate-900 font-bold px-3.5 py-3 rounded-2xl text-xs cursor-pointer" title="कैमरा बदलें">
-            <i class="fa-solid fa-camera-rotate"></i> Flip
-          </button>
-          <button type="button" onclick="fallbackMobileCamera()" class="bg-slate-800 hover:bg-slate-700 text-white font-bold px-3.5 py-3 rounded-2xl text-xs cursor-pointer">
-            Phone Cam
-          </button>
-        </div>
-      </div>
-
-      <!-- Snapshot Review & Retake View -->
-      <div id="cameraReviewContainer" class="hidden space-y-3">
-        <div class="relative rounded-2xl overflow-hidden bg-slate-900 aspect-square flex items-center justify-center border-2 border-emerald-500">
-          <img id="capturedSnapshotImg" src="" alt="Captured" class="w-full h-full object-cover">
-        </div>
-        <p class="text-xs text-emerald-700 font-bold text-center">क्या यह फोटो सही है? सेव करें या दोबारा खींचें (Retake)</p>
-        <div class="flex gap-2.5">
-          <button type="button" onclick="confirmCapturedSnapshot()" class="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold py-3 rounded-2xl shadow cursor-pointer">
-            ✅ यही फोटो लगाएं (Use Photo)
-          </button>
-          <button type="button" onclick="retakeWebcamSnapshot()" class="bg-amber-100 hover:bg-amber-200 text-amber-900 font-extrabold px-4 py-3 rounded-2xl text-xs cursor-pointer">
-            🔄 Retake
-          </button>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- ==================== MODAL 4: UPLOAD TEST PAPER (UNLIMITED PDF / MULTIPLE JPG GALLERY) ==================== -->
-  <div id="testModal" class="hidden fixed inset-0 bg-slate-950/75 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-    <div class="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl space-y-4 max-h-[92vh] overflow-y-auto">
-      <div class="flex items-center justify-between border-b pb-3">
-        <h3 class="text-lg font-black text-slate-900">📄 टेस्ट पेपर अपलोड (PDF / JPG Unlimited Pages) व टॉपर</h3>
-        <button onclick="closeModal('testModal')" class="w-8 h-8 rounded-full bg-slate-100 font-bold cursor-pointer">✕</button>
-      </div>
-      <form onsubmit="submitTest(event)" class="space-y-3.5 text-sm">
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div class="grid grid-cols-2 gap-3">
           <div>
-            <label class="block font-bold text-xs mb-1">ब्रांच चुनें (सिर्फ़ इसी ब्रांच में दिखेगा)</label>
-            <select id="testBranch" class="w-full border border-slate-300 rounded-xl px-3 py-2 font-bold">
-              <option id="optTestB1" value="Branch 1">01. पानी टंकी के पास (Branch 1)</option>
-              <option id="optTestB2" value="Branch 2">02. हाई स्कूल के पास (Branch 2)</option>
+            <label class="block font-bold text-xs text-slate-600 mb-1">विषय (Subject) *</label>
+            <input id="tchSubject" required type="text" placeholder="जैसे: Maths & GS" class="w-full border border-slate-300 rounded-xl px-3 py-2">
+          </div>
+          <div>
+            <label class="block font-bold text-xs text-slate-600 mb-1">मोबाइल नंबर *</label>
+            <input id="tchPhone" required type="tel" placeholder="9835111099" class="w-full border border-slate-300 rounded-xl px-3 py-2">
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block font-bold text-xs text-slate-600 mb-1">ब्रांच चुनें</label>
+            <select id="tchBranch" class="w-full border border-slate-300 rounded-xl px-3 py-2 font-bold">
+              <option value="Branch 1">01. पानी टंकी के पास</option>
+              <option value="Branch 2">02. हाई स्कूल के पास</option>
             </select>
           </div>
           <div>
-            <label class="block font-bold text-xs mb-1">टेस्ट की तारीख़ (Date) *</label>
-            <input id="testDate" type="date" required class="w-full border border-slate-300 rounded-xl px-3 py-2">
+            <label class="block font-bold text-xs text-slate-600 mb-1">मासिक सैलरी (₹)</label>
+            <input id="tchSalary" type="number" value="14000" class="w-full border border-slate-300 rounded-xl px-3 py-2 font-bold">
+          </div>
+        </div>
+        <button type="submit" class="w-full bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold py-3 rounded-2xl shadow cursor-pointer">
+          ✅ टीचर जोड़ें व हिंदी वेलकम किट PDF खोलें
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 3: PRINTABLE / SHAREABLE HINDI WELCOME KIT PDF ==================== -->
+  <div id="welcomeKitModal" class="hidden fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-[90] flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-2xl w-full p-5 sm:p-6 shadow-2xl space-y-4 max-h-[93vh] overflow-y-auto">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b pb-3">
+        <h3 class="text-base sm:text-lg font-black text-slate-900">📜 हिंदी वेलकम किट PDF (Welcome Kit)</h3>
+        <div class="flex items-center gap-2">
+          <button onclick="switchTab('settings'); closeModal('welcomeKitModal');" class="bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold px-3 py-1.5 rounded-xl text-xs cursor-pointer">
+            ✏️ टेक्स्ट एडिट करें
+          </button>
+          <button onclick="closeModal('welcomeKitModal')" class="w-8 h-8 rounded-full bg-slate-100 font-bold cursor-pointer">✕</button>
+        </div>
+      </div>
+
+      <!-- Printable A4-Style Welcome Kit Letter -->
+      <div id="welcomeKitPrintArea" class="border-4 border-double border-amber-500 rounded-2xl p-5 sm:p-6 bg-gradient-to-b from-amber-50/50 via-white to-slate-50 space-y-4">
+        <div class="flex items-center justify-between border-b-2 border-slate-900 pb-3 gap-3">
+          <div class="flex items-center gap-3">
+            <div id="wkLogoBox" class="w-12 h-12 rounded-xl bg-slate-900 text-amber-400 font-black text-lg flex items-center justify-center overflow-hidden border-2 border-amber-400 shrink-0">LE</div>
+            <div>
+              <h4 id="wkInstituteName" class="text-lg sm:text-xl font-black text-slate-900 uppercase">LAKSHYA EDUCATION</h4>
+              <p id="wkInstituteTagline" class="text-[11px] font-bold text-slate-600">Bihar Police • SSC • Railway • BSSC • BPSC</p>
+            </div>
+          </div>
+          <span id="wkBadgeType" class="bg-slate-900 text-amber-400 font-extrabold text-xs px-3 py-1 rounded-full shrink-0">WELCOME KIT</span>
+        </div>
+
+        <div id="wkRecipientBox" class="bg-white border border-slate-200 rounded-xl p-3.5 text-xs sm:text-sm space-y-1 shadow-sm"></div>
+
+        <div class="space-y-2">
+          <p class="font-black text-sm text-indigo-900">🙏 हार्दिक स्वागत एवं अभिनंदन!</p>
+          <div id="wkCustomMessageBody" class="text-xs sm:text-sm text-slate-800 whitespace-pre-line leading-relaxed bg-amber-50/60 border border-amber-200 rounded-xl p-3.5 font-medium"></div>
+        </div>
+
+        <div class="flex items-center justify-between pt-3 border-t border-slate-200 text-xs text-slate-600">
+          <div>
+            <p class="font-bold text-slate-900">दिनांक: <span id="wkIssueDate"></span></p>
+            <p class="text-[11px]">स्थान: हरनाटांड़ (प. चंपारण)</p>
+          </div>
+          <div class="text-right">
+            <p class="font-black text-slate-900">निर्देशक / प्रबंधन</p>
+            <p id="wkSignInstitute" class="text-[11px] font-bold text-amber-700">LAKSHYA EDUCATION</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap gap-2.5">
+        <button onclick="window.print()" class="flex-1 bg-indigo-600 hover:bg-indigo-500 text-white font-extrabold py-3 rounded-2xl text-xs sm:text-sm shadow cursor-pointer flex items-center justify-center gap-2">
+          <i class="fa-solid fa-file-pdf"></i> PDF डाउनलोड / प्रिंट करें
+        </button>
+        <button onclick="shareWelcomeKitWhatsApp()" class="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold py-3 rounded-2xl text-xs sm:text-sm shadow cursor-pointer flex items-center justify-center gap-2">
+          <i class="fa-brands fa-whatsapp text-base"></i> WhatsApp पर वेलकम किट भेजें
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 4: NEW / EDIT BATCH CREATOR WITH TEACHER CHECKBOXES ==================== -->
+  <div id="batchModal" class="hidden fixed inset-0 bg-slate-950/75 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl space-y-4 max-h-[92vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b pb-3">
+        <h3 id="batchModalTitle" class="text-lg font-black text-slate-900">📚 नया बैच बनाएं (Create New Batch)</h3>
+        <button onclick="closeModal('batchModal')" class="w-8 h-8 rounded-full bg-slate-100 font-bold cursor-pointer">✕</button>
+      </div>
+      <form onsubmit="submitBatchForm(event)" class="space-y-3.5 text-sm">
+        <input type="hidden" id="editBatchId" value="">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block font-bold text-xs text-slate-600 mb-1">बैच का नाम *</label>
+            <input id="batchNameInput" required type="text" placeholder="जैसे: Bihar Daroga Target Batch" class="w-full border border-slate-300 rounded-xl px-3 py-2 font-bold">
+          </div>
+          <div>
+            <label class="block font-bold text-xs text-slate-600 mb-1">ब्रांच चुनें *</label>
+            <select id="batchBranchInput" class="w-full border border-slate-300 rounded-xl px-3 py-2 font-bold">
+              <option value="Branch 1">01. पानी टंकी के पास (Branch 1)</option>
+              <option value="Branch 2">02. हाई स्कूल के पास (Branch 2)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block font-bold text-xs text-slate-600 mb-1">बैच Start Date *</label>
+            <input id="batchStartInput" required type="date" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold">
+          </div>
+          <div>
+            <label class="block font-bold text-xs text-slate-600 mb-1">बैच End Date *</label>
+            <input id="batchEndInput" required type="date" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold">
+          </div>
+          <div>
+            <label class="block font-bold text-xs text-slate-600 mb-1">समय (Timing) *</label>
+            <input id="batchTimeInput" required type="text" placeholder="08:00 AM - 10:00 AM" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold">
+          </div>
+        </div>
+
+        <div>
+          <label class="block font-extrabold text-xs text-slate-700 mb-1.5">इस बैच में पढ़ाने वाले टीचर्स चुनें (Teacher List से टिक करें):</label>
+          <div id="batchTeachersCheckboxList" class="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-44 overflow-y-auto bg-slate-50 p-3 rounded-2xl border border-slate-200"></div>
+        </div>
+
+        <button type="submit" class="w-full bg-slate-900 hover:bg-slate-800 text-amber-400 font-extrabold py-3 rounded-2xl shadow cursor-pointer">
+          ✅ बैच सेव करें (Live Sync)
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 5: TEST PAPER UPLOAD / EDIT + 24H BUZZER ALARM ==================== -->
+  <div id="testModal" class="hidden fixed inset-0 bg-slate-950/75 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl space-y-4 max-h-[92vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b pb-3">
+        <h3 id="testModalHeading" class="text-lg font-black text-slate-900">📄 टेस्ट पेपर अपलोड / शेड्यूल व अलार्म</h3>
+        <button onclick="closeModal('testModal')" class="w-8 h-8 rounded-full bg-slate-100 font-bold cursor-pointer">✕</button>
+      </div>
+      <form onsubmit="submitTest(event)" class="space-y-3.5 text-sm">
+        <input type="hidden" id="editTestId" value="">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block font-bold text-xs mb-1">ब्रांच चुनें</label>
+            <select id="testBranch" class="w-full border border-slate-300 rounded-xl px-3 py-2 font-bold text-xs">
+              <option id="optTestB1" value="Branch 1">01. पानी टंकी के पास</option>
+              <option id="optTestB2" value="Branch 2">02. हाई स्कूल के पास</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-bold text-xs mb-1">टेस्ट की तारीख़ *</label>
+            <input id="testDate" type="date" required class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold">
+          </div>
+          <div>
+            <label class="block font-bold text-xs mb-1">टेस्ट का समय *</label>
+            <input id="testTime" type="time" value="10:00" required class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold">
           </div>
         </div>
 
@@ -743,15 +952,27 @@
           <input id="testTitle" type="text" required placeholder="जैसे: Bihar Police Full Mock Test #05" class="w-full border border-slate-300 rounded-xl px-3 py-2">
         </div>
 
+        <!-- 24-Hour Advance Blink + Buzzer Toggle -->
+        <div class="bg-amber-50 border border-amber-300 rounded-2xl p-3.5 flex items-center justify-between gap-3">
+          <div>
+            <p class="font-extrabold text-xs text-slate-900">🔔 24 घंटे पहले ब्लिंक और बज़र अलार्म (24h Reminder)</p>
+            <p class="text-[11px] text-slate-600">यदि 4 दिन बाद का पेपर सेट किया है, तो ठीक 24 घंटे पहले कार्ड ब्लिंक करेगा और बज़र बजेगा</p>
+          </div>
+          <label class="inline-flex items-center cursor-pointer shrink-0">
+            <input id="testAlarmEnabled" type="checkbox" checked class="w-5 h-5 accent-amber-500">
+            <span class="ml-1.5 text-xs font-black text-slate-900">ON</span>
+          </label>
+        </div>
+
+        <!-- Unlimited Pages PDF / JPG Upload -->
         <div class="bg-indigo-50/70 border-2 border-dashed border-indigo-300 rounded-2xl p-4 space-y-2.5">
           <div class="flex items-center justify-between">
-            <p class="font-extrabold text-xs text-indigo-950">📚 प्रश्न पत्र अपलोड करें (PDF या गैलरी से Unlimited JPG पेजेस)</p>
+            <p class="font-extrabold text-xs text-indigo-950">📚 प्रश्न पत्र अपलोड करें (PDF या Unlimited JPG पेजेस)</p>
             <span id="uploadedPagesBadge" class="text-[11px] font-extrabold bg-indigo-600 text-white px-2.5 py-0.5 rounded-full">0 पेजेस</span>
           </div>
-          <p class="text-[11px] text-slate-600">आप एक साथ कितनी भी JPG फ़ोटो (Page 1, Page 2, Page 3...) या पूरा PDF टेस्ट पेपर चुन सकते हैं।</p>
           <div class="flex flex-wrap gap-2">
             <button type="button" onclick="document.getElementById('testPaperFilesInput').click()" class="bg-indigo-600 hover:bg-indigo-500 text-white font-bold px-3.5 py-2 rounded-xl text-xs cursor-pointer shadow">
-              <i class="fa-solid fa-folder-open mr-1"></i> गैलरी / PDF फ़ाइल चुनें (Unlimited)
+              <i class="fa-solid fa-folder-open mr-1"></i> गैलरी / PDF चुनें (Unlimited)
             </button>
             <button type="button" onclick="clearTempTestPages()" class="bg-white hover:bg-rose-50 text-rose-600 border border-rose-200 font-bold px-3 py-2 rounded-xl text-xs cursor-pointer">
               साफ़ करें
@@ -762,7 +983,7 @@
 
         <div class="grid grid-cols-2 gap-3">
           <div>
-            <label class="block font-bold text-xs mb-1">टॉपर का नाम (वैकल्पिक)</label>
+            <label class="block font-bold text-xs mb-1">टॉपर का नाम (यदि टेस्ट हो चुका है)</label>
             <input id="testTopper" type="text" placeholder="जैसे: अंकित कुमार" class="w-full border border-slate-300 rounded-xl px-3 py-2">
           </div>
           <div>
@@ -772,13 +993,64 @@
         </div>
 
         <button type="submit" class="w-full bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold py-3 rounded-2xl shadow cursor-pointer">
-          ✅ टेस्ट पेपर व रिजल्ट सेव करें (Live Sync)
+          ✅ टेस्ट पेपर व अलार्म सेव करें (Live Sync)
         </button>
       </form>
     </div>
   </div>
 
-  <!-- ==================== MODAL 5: MULTI-PAGE TEST PAPER VIEWER & DOWNLOADER ==================== -->
+  <!-- ==================== MODAL 6: STUDENT BIODATA + CAMERA/GALLERY + EDIT + ID CARD ==================== -->
+  <div id="biodataModal" class="hidden fixed inset-0 bg-slate-950/75 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-3xl w-full p-6 shadow-2xl space-y-5 max-h-[92vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b pb-3">
+        <h3 class="text-lg font-black text-slate-900">स्टूडेंट बायोडाटा, वेलकम किट, एडिट व ID कार्ड</h3>
+        <button onclick="closeModal('biodataModal')" class="w-8 h-8 rounded-full bg-slate-100 font-bold cursor-pointer">✕</button>
+      </div>
+      <div id="biodataContent"></div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 7: LIVE WEBCAM CAPTURE ==================== -->
+  <div id="cameraModal" class="hidden fixed inset-0 bg-slate-950/85 backdrop-blur-sm z-[70] flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-5 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between border-b pb-2.5">
+        <h3 class="text-base font-black text-slate-900">📷 लाइव कैमरा से फोटो खींचें</h3>
+        <button onclick="closeLiveCamera()" class="w-8 h-8 rounded-full bg-slate-100 font-bold cursor-pointer">✕</button>
+      </div>
+      <div id="cameraLiveContainer" class="space-y-3">
+        <div class="relative rounded-2xl overflow-hidden bg-slate-900 aspect-square flex items-center justify-center">
+          <video id="webcamVideo" autoplay playsinline class="w-full h-full object-cover"></video>
+          <div class="absolute inset-6 border-2 border-dashed border-amber-400/85 rounded-2xl pointer-events-none"></div>
+        </div>
+        <div class="flex gap-2.5">
+          <button type="button" onclick="captureWebcamPreview()" class="flex-1 bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold py-3 rounded-2xl shadow cursor-pointer">
+            📸 फोटो खींचें
+          </button>
+          <button type="button" onclick="switchWebcamFacingMode()" class="bg-slate-200 text-slate-900 font-bold px-3.5 py-3 rounded-2xl text-xs cursor-pointer">
+            Flip
+          </button>
+          <button type="button" onclick="fallbackMobileCamera()" class="bg-slate-800 text-white font-bold px-3.5 py-3 rounded-2xl text-xs cursor-pointer">
+            Phone Cam
+          </button>
+        </div>
+      </div>
+      <div id="cameraReviewContainer" class="hidden space-y-3">
+        <div class="relative rounded-2xl overflow-hidden bg-slate-900 aspect-square flex items-center justify-center border-2 border-emerald-500">
+          <img id="capturedSnapshotImg" src="" alt="Captured" class="w-full h-full object-cover">
+        </div>
+        <div class="flex gap-2.5">
+          <button type="button" onclick="confirmCapturedSnapshot()" class="flex-1 bg-emerald-600 text-white font-extrabold py-3 rounded-2xl shadow cursor-pointer">
+            ✅ यही फोटो लगाएं
+          </button>
+          <button type="button" onclick="retakeWebcamSnapshot()" class="bg-amber-100 text-amber-900 font-extrabold px-4 py-3 rounded-2xl text-xs cursor-pointer">
+            🔄 Retake
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 8: MULTI-PAGE TEST PAPER VIEWER ==================== -->
   <div id="paperViewerModal" class="hidden fixed inset-0 bg-slate-950/85 backdrop-blur-sm z-[80] flex items-center justify-center p-3 sm:p-5">
     <div class="bg-white rounded-3xl max-w-4xl w-full p-5 shadow-2xl space-y-4 max-h-[94vh] flex flex-col">
       <div class="flex flex-wrap items-center justify-between gap-2 border-b pb-3 shrink-0">
@@ -788,16 +1060,39 @@
         </div>
         <div class="flex items-center gap-2">
           <button onclick="downloadCurrentPaper()" class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-3.5 py-2 rounded-xl text-xs cursor-pointer">
-            <i class="fa-solid fa-download mr-1"></i> पेपर डाउनलोड करें
+            ⬇️ पेपर डाउनलोड करें
           </button>
-          <button onclick="closeModal('paperViewerModal')" class="w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 font-bold cursor-pointer">✕</button>
+          <button onclick="closeModal('paperViewerModal')" class="w-9 h-9 rounded-full bg-slate-100 font-bold cursor-pointer">✕</button>
         </div>
       </div>
       <div id="paperViewerBody" class="flex-1 overflow-y-auto bg-slate-100 rounded-2xl p-3 sm:p-4 space-y-4"></div>
     </div>
   </div>
 
-  <!-- ==================== MODAL 6: CLOUD SETTINGS QUICK MODAL ==================== -->
+  <!-- ==================== MODAL 9: ONE-CLICK BROADCAST TO ALL STUDENTS & TEACHERS ==================== -->
+  <div id="broadcastModal" class="hidden fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-[95] flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-xl w-full p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b pb-3">
+        <h3 class="text-lg font-black text-slate-900">📢 1-क्लिक ब्रॉडकास्ट (सभी स्टूडेंट्स व टीचर्स)</h3>
+        <button onclick="closeModal('broadcastModal')" class="w-8 h-8 rounded-full bg-slate-100 font-bold cursor-pointer">✕</button>
+      </div>
+      <div class="bg-amber-50 border border-amber-200 rounded-2xl p-3.5 text-xs font-semibold text-slate-800 whitespace-pre-line" id="broadcastPreviewText"></div>
+      <div class="flex flex-wrap gap-2">
+        <button onclick="shareBroadcastGroupWhatsApp()" class="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold py-2.5 rounded-xl text-xs cursor-pointer">
+          📲 WhatsApp ग्रुप / ब्रॉडकास्ट में भेजें
+        </button>
+        <button onclick="sendSmsAllMembers()" class="flex-1 bg-slate-900 hover:bg-slate-800 text-amber-400 font-extrabold py-2.5 rounded-xl text-xs cursor-pointer">
+          💬 सभी को Bulk SMS भेजें
+        </button>
+      </div>
+      <div class="border-t pt-3">
+        <p class="text-xs font-extrabold text-slate-700 mb-2">व्यक्तिगत 1-क्लिक डायरेक्ट सेंड सूची (सभी टीचर्स व स्टूडेंट्स):</p>
+        <div id="broadcastRecipientList" class="space-y-1.5 max-h-60 overflow-y-auto pr-1"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 10: CLOUD SETTINGS ==================== -->
   <div id="cloudModal" class="hidden fixed inset-0 bg-slate-950/75 backdrop-blur-sm z-50 flex items-center justify-center p-4">
     <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4">
       <div class="flex items-center justify-between border-b pb-3">
@@ -807,26 +1102,20 @@
       <p id="cloudModalDetail" class="text-xs text-slate-600 bg-emerald-50 border border-emerald-200 p-3 rounded-xl font-medium">
         Connected to: <b class="text-emerald-800 break-all">https://lakshyaeducation-68983-default-rtdb.firebaseio.com</b>
       </p>
-      <div>
-        <label class="block font-bold text-xs text-slate-700 mb-1">यदि दूसरा Database URL बदलना हो तो यहाँ पेस्ट करें:</label>
-        <input id="modalCustomDbUrlInput" type="text" placeholder="https://lakshyaeducation-68983-default-rtdb.firebaseio.com" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs">
-      </div>
       <div class="flex gap-2">
-        <button onclick="saveModalDbUrl()" class="flex-1 bg-slate-900 text-amber-400 font-bold py-2.5 rounded-xl text-xs cursor-pointer">URL अपडेट करें</button>
-        <button onclick="resetDemoToCloud()" class="bg-rose-100 hover:bg-rose-200 text-rose-700 font-bold px-3 py-2.5 rounded-xl text-xs cursor-pointer">50 Demo डेटा री-सिंक</button>
+        <button onclick="resetDemoToCloud()" class="flex-1 bg-rose-100 hover:bg-rose-200 text-rose-700 font-bold py-2.5 rounded-xl text-xs cursor-pointer">50 Demo डेटा री-सिंक करें</button>
+        <button onclick="closeModal('cloudModal')" class="bg-slate-900 text-amber-400 font-bold px-4 py-2.5 rounded-xl text-xs cursor-pointer">ठीक है</button>
       </div>
     </div>
   </div>
 
   <!-- ==================== STANDALONE JAVASCRIPT ENGINE ==================== -->
   <script>
-    // 1. PERMANENT FIREBASE CONFIG (lakshyaeducation-68983)
     const DEFAULT_DB_URL = "https://lakshyaeducation-68983-default-rtdb.firebaseio.com";
     const urlParamDb = new URLSearchParams(window.location.search).get("db");
     const ACTIVE_DB_URL = (urlParamDb || localStorage.getItem("lakshya_custom_db_url") || DEFAULT_DB_URL).replace(/\/$/, "");
 
     let db = null;
-    let isCloudConnected = false;
     let activeBranchDetailId = "Branch 1";
     let branchDetailGender = "ALL";
     let activeStudentIdForPhoto = null;
@@ -838,7 +1127,12 @@
     let pendingCapturedDataUrl = "";
     let tempTestPages = [];
     let currentViewingTest = null;
+    let currentWelcomeKitPayload = null;
     let yearlyChartInstance = null;
+
+    // Buzzer Web Audio Engine
+    let buzzerInterval = null;
+    let buzzerSilencedMap = {};
 
     const MONTH_LABELS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
     const MONTH_HINDI = ["जनवरी", "फ़रवरी", "मार्च", "अप्रैल", "मई", "जून", "जुलाई", "अगस्त", "सितंबर", "अक्टूबर", "नवंबर", "दिसंबर"];
@@ -850,35 +1144,29 @@
       setTimeout(() => box.classList.add("hidden"), 3200);
     }
 
-    // 2. IMAGE COMPRESSOR (260x260 JPEG @ 0.78 FOR FAST FIREBASE SYNC)
+    // ==================== IMAGE COMPRESSION ====================
     function compressImageToDataURL(fileOrVideo, maxSize = 260, quality = 0.78) {
       return new Promise((resolve, reject) => {
         const canvas = document.createElement("canvas");
         const ctx = canvas.getContext("2d");
-
         if (fileOrVideo instanceof HTMLVideoElement) {
           const vw = fileOrVideo.videoWidth || 400;
           const vh = fileOrVideo.videoHeight || 400;
           const side = Math.min(vw, vh);
-          const sx = (vw - side) / 2;
-          const sy = (vh - side) / 2;
           canvas.width = maxSize;
           canvas.height = maxSize;
-          ctx.drawImage(fileOrVideo, sx, sy, side, side, 0, 0, maxSize, maxSize);
+          ctx.drawImage(fileOrVideo, (vw - side) / 2, (vh - side) / 2, side, side, 0, 0, maxSize, maxSize);
           resolve(canvas.toDataURL("image/jpeg", quality));
           return;
         }
-
         const reader = new FileReader();
         reader.onload = (ev) => {
           const img = new Image();
           img.onload = () => {
             const side = Math.min(img.width, img.height);
-            const sx = (img.width - side) / 2;
-            const sy = (img.height - side) / 2;
             canvas.width = maxSize;
             canvas.height = maxSize;
-            ctx.drawImage(img, sx, sy, side, side, 0, 0, maxSize, maxSize);
+            ctx.drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, maxSize, maxSize);
             resolve(canvas.toDataURL("image/jpeg", quality));
           };
           img.onerror = reject;
@@ -889,18 +1177,14 @@
       });
     }
 
-    function compressTestPaperImage(file, maxWidth = 900, quality = 0.72) {
+    function compressTestPaperImage(file, maxWidth = 850, quality = 0.72) {
       return new Promise((resolve, reject) => {
         const reader = new FileReader();
         reader.onload = (ev) => {
           const img = new Image();
           img.onload = () => {
-            let w = img.width;
-            let h = img.height;
-            if (w > maxWidth) {
-              h = Math.round((h * maxWidth) / w);
-              w = maxWidth;
-            }
+            let w = img.width, h = img.height;
+            if (w > maxWidth) { h = Math.round((h * maxWidth) / w); w = maxWidth; }
             const canvas = document.createElement("canvas");
             canvas.width = w;
             canvas.height = h;
@@ -924,22 +1208,17 @@
       });
     }
 
-    // 3. INBUILT SVG PORTRAIT AVATAR GENERATOR
+    // ==================== SVG PORTRAIT AVATARS ====================
     function getAvatar(name, gender, idx) {
       const skinTones = ["#f8d5c2", "#f1c2a5", "#e0ac8b", "#d19874"];
-      const bgColors = gender === "Female"
-        ? ["#fce7f3", "#fae8ff", "#ffe4e6", "#fef3c7"]
-        : ["#dbeafe", "#e0e7ff", "#d1fae5", "#fef3c7"];
-      const shirtColors = gender === "Female"
-        ? ["#db2777", "#9333ea", "#e11d48", "#0284c7"]
-        : ["#1d4ed8", "#0f766e", "#b45309", "#3730a3"];
+      const bgColors = gender === "Female" ? ["#fce7f3", "#fae8ff", "#ffe4e6", "#fef3c7"] : ["#dbeafe", "#e0e7ff", "#d1fae5", "#fef3c7"];
+      const shirtColors = gender === "Female" ? ["#db2777", "#9333ea", "#e11d48", "#0284c7"] : ["#1d4ed8", "#0f766e", "#b45309", "#3730a3"];
       const skin = skinTones[idx % skinTones.length];
       const bg = bgColors[idx % bgColors.length];
       const shirt = shirtColors[idx % shirtColors.length];
       const hair = gender === "Female"
         ? `<path d="M26 42 C24 18, 76 18, 74 42 L78 72 L66 72 L66 46 L34 46 L34 72 L22 72 Z" fill="#1e1b18"/>`
         : `<path d="M28 38 C28 18, 72 18, 72 38 C70 28, 30 28, 28 38 Z" fill="#1e1b18"/>`;
-      const bindi = gender === "Female" ? `<circle cx="50" cy="40" r="1.6" fill="#be123c"/>` : ``;
       const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
         <rect width="100" height="100" rx="22" fill="${bg}"/>
         <path d="M20 96 C22 74, 78 74, 80 96 Z" fill="${shirt}"/>
@@ -948,42 +1227,34 @@
         <ellipse cx="50" cy="43" rx="18" ry="21" fill="${skin}"/>
         <circle cx="43" cy="42" r="2.2" fill="#1e293b"/>
         <circle cx="57" cy="42" r="2.2" fill="#1e293b"/>
-        ${bindi}
         <path d="M44 51 Q50 56 56 51" stroke="#9f1239" stroke-width="2.2" fill="none" stroke-linecap="round"/>
       </svg>`;
       return "data:image/svg+xml;utf8," + encodeURIComponent(svg);
     }
 
     function getStudentPhoto(st, idx = 0) {
-      if (st && st.photo && st.photo.startsWith("data:image")) {
-        return st.photo;
-      }
-      return getAvatar(st?.name || "Student", st?.gender || "Male", idx);
+      return (st && st.photo && st.photo.startsWith("data:image")) ? st.photo : getAvatar(st?.name || "Student", st?.gender || "Male", idx);
     }
 
-    // 4. INITIAL SEED DATA (50 STUDENTS ACROSS JAN-NOV 2026 + 10 TEACHERS + BRANCH TESTS)
+    // ==================== INITIAL SEED DATA ====================
     function createSeedData() {
       const boysB1 = ["अमित कुमार","राहुल यादव","विकास सिंह","सुमित गुप्ता","दीपक वर्मा","रवि शंकर","मनीष कुमार","अंकित राज","सूरज तिवारी","विवेक पांडे","नीरज कुमार","आकाश शर्मा","अभिषेक मिश्र","प्रिंस कुमार","रोशन ठाकुर"];
       const girlsB1 = ["प्रिया कुमारी","नेहा शर्मा","पूजा सिंह","अंजलि गुप्ता","स्वाति कुमारी","काजल वर्मा","खुशी यादव","रानी कुमारी","निशा पांडे","श्वेता सिंह"];
       const boysB2 = ["सौरभ कुमार","गौरव सिंह","आदित्य राज","शुभम तिवारी","आयुष कुमार","करण यादव","राजन प्रसाद","अरुण कुमार","चंदन शाह","पंकज कुमार","विशाल सिंह","मुकेश यादव","संदीप कुमार","अजय शर्मा","नितीश कुमार"];
       const girlsB2 = ["रिया कुमारी","सोनम सिंह","दिव्या शर्मा","आरती कुमारी","पल्लवी गुप्ता","सिमरन कुमारी","कोमल यादव","ज्योति कुमारी","साक्षी सिंह","मीनाक्षी कुमारी"];
 
-      const batches = [
+      const batchNames = [
         "Bihar Police Target (07:00 AM)",
         "SSC & Railway Foundation (10:00 AM)",
         "BSSC & BPSC Special (04:00 PM)"
       ];
-
-      // Realistic monthly distribution across Jan (01) to Nov (11) 2026
       const monthPool = ["01","01","02","02","03","03","03","04","04","05","05","06","06","07","07","07","08","08","09","09","10","10","11","11","11"];
 
       const students = [];
       let roll = 101;
       const addGroup = (names, branch, gender, offset) => {
         names.forEach((n, i) => {
-          const totalFee = 4000;
           const isDue = (i % 4 === 3);
-          const paidFee = isDue ? 2500 : 4000;
           const mStr = monthPool[(i + offset) % monthPool.length];
           const dayStr = String(((i * 3) % 26) + 1).padStart(2, "0");
           students.push({
@@ -993,11 +1264,11 @@
             father: "श्री " + n.split(" ")[0] + " प्रसाद",
             gender,
             branch,
-            batch: batches[i % batches.length],
+            batch: batchNames[i % batchNames.length],
             phone: "98350" + (10000 + roll),
             address: branch === "Branch 1" ? "पानी टंकी रोड, हरनाटांड़" : "हाई स्कूल चौक, हरनाटांड़",
-            totalFee,
-            paidFee,
+            totalFee: 4000,
+            paidFee: isDue ? 2500 : 4000,
             photo: "",
             admissionDate: `2026-${mStr}-${dayStr}`
           });
@@ -1010,30 +1281,53 @@
       addGroup(girlsB2, "Branch 2", "Female", 9);
 
       const teachers = [
-        { id: "T1", name: "आर. के. सिंह सर", subject: "Maths & Reasoning", branch: "Branch 1", batch: "Bihar Police Target (07:00 AM)", salary: 14000, paid: true, onLeave: false, phone: "9835111001" },
-        { id: "T2", name: "एस. के. झा सर", subject: "GK / GS & Bihar Special", branch: "Branch 1", batch: "SSC & Railway Foundation (10:00 AM)", salary: 13500, paid: true, onLeave: false, phone: "9835111002" },
-        { id: "T3", name: "अंजली मैम", subject: "General Science (Biology/Chem)", branch: "Branch 1", batch: "BSSC & BPSC Special (04:00 PM)", salary: 12000, paid: true, onLeave: true, leaveReason: "पारिवारिक कार्य (2 दिन)", phone: "9835111003" },
-        { id: "T4", name: "पंकज तिवारी सर", subject: "Hindi & English Grammar", branch: "Branch 1", batch: "Bihar Police Target (07:00 AM)", salary: 11000, paid: false, onLeave: false, phone: "9835111004" },
-        { id: "T5", name: "विजय वर्मा सर", subject: "Current Affairs & Polity", branch: "Branch 1", batch: "BSSC & BPSC Special (04:00 PM)", salary: 12500, paid: true, onLeave: false, phone: "9835111005" },
-        { id: "T6", name: "डॉ. ए. के. मिश्रा", subject: "Advanced Maths & Data Int.", branch: "Branch 2", batch: "SSC & Railway Foundation (10:00 AM)", salary: 15000, paid: true, onLeave: false, phone: "9835111006" },
-        { id: "T7", name: "मनीष पांडे सर", subject: "History & Geography (NCERT)", branch: "Branch 2", batch: "BSSC & BPSC Special (04:00 PM)", salary: 13000, paid: true, onLeave: false, phone: "9835111007" },
-        { id: "T8", name: "नेहा गुप्ता मैम", subject: "Reasoning & Mental Ability", branch: "Branch 2", batch: "Bihar Police Target (07:00 AM)", salary: 12000, paid: true, onLeave: true, leaveReason: "स्वास्थ्य जांच (1 दिन)", phone: "9835111008" },
-        { id: "T9", name: "राजीव रंजन सर", subject: "Physics & Railway Tech", branch: "Branch 2", batch: "SSC & Railway Foundation (10:00 AM)", salary: 13500, paid: false, onLeave: false, phone: "9835111009" },
-        { id: "T10", name: "सुनील यादव सर", subject: "Physical & Exam Strategy", branch: "Branch 2", batch: "Bihar Police Target (07:00 AM)", salary: 10500, paid: true, onLeave: false, phone: "9835111010" }
+        { id: "T1", name: "आर. के. सिंह सर", subject: "Maths & Reasoning", branch: "Branch 1", salary: 14000, paid: true, onLeave: false, phone: "9835111001" },
+        { id: "T2", name: "एस. के. झा सर", subject: "GK / GS & Bihar Special", branch: "Branch 1", salary: 13500, paid: true, onLeave: false, phone: "9835111002" },
+        { id: "T3", name: "अंजली मैम", subject: "General Science", branch: "Branch 1", salary: 12000, paid: true, onLeave: true, leaveReason: "पारिवारिक कार्य (2 दिन)", phone: "9835111003" },
+        { id: "T4", name: "पंकज तिवारी सर", subject: "Hindi & English", branch: "Branch 1", salary: 11000, paid: false, onLeave: false, phone: "9835111004" },
+        { id: "T5", name: "विजय वर्मा सर", subject: "Current Affairs & Polity", branch: "Branch 1", salary: 12500, paid: true, onLeave: false, phone: "9835111005" },
+        { id: "T6", name: "डॉ. ए. के. मिश्रा", subject: "Advanced Maths", branch: "Branch 2", salary: 15000, paid: true, onLeave: false, phone: "9835111006" },
+        { id: "T7", name: "मनीष पांडे सर", subject: "History & Geography", branch: "Branch 2", salary: 13000, paid: true, onLeave: false, phone: "9835111007" },
+        { id: "T8", name: "नेहा गुप्ता मैम", subject: "Reasoning & Mental Ability", branch: "Branch 2", salary: 12000, paid: true, onLeave: true, leaveReason: "स्वास्थ्य जांच (1 दिन)", phone: "9835111008" },
+        { id: "T9", name: "राजीव रंजन सर", subject: "Physics & Railway Tech", branch: "Branch 2", salary: 13500, paid: false, onLeave: false, phone: "9835111009" },
+        { id: "T10", name: "सुनील यादव सर", subject: "Physical & Exam Strategy", branch: "Branch 2", salary: 10500, paid: true, onLeave: false, phone: "9835111010" }
+      ];
+
+      const batches = [
+        { id: "BAT1", name: "Bihar Police Target (07:00 AM)", branch: "Branch 1", startDate: "2026-04-01", endDate: "2026-12-30", timing: "07:00 AM - 09:30 AM", teacherIds: ["T1", "T4"] },
+        { id: "BAT2", name: "SSC & Railway Foundation (10:00 AM)", branch: "Branch 1", startDate: "2026-05-01", endDate: "2027-01-31", timing: "10:00 AM - 12:30 PM", teacherIds: ["T2", "T3"] },
+        { id: "BAT3", name: "BSSC & BPSC Special (04:00 PM)", branch: "Branch 2", startDate: "2026-06-01", endDate: "2027-02-28", timing: "04:00 PM - 06:30 PM", teacherIds: ["T6", "T7", "T8"] }
       ];
 
       const tests = [
-        { id: "TST1", branch: "Branch 1", date: "2026-11-24", title: "Bihar Police Full Mock Test #04", topper: "अमित कुमार (LE-101)", score: "92 / 100", pages: [] },
-        { id: "TST2", branch: "Branch 1", date: "2026-11-17", title: "GK/GS & Current Affairs Special", topper: "प्रिया कुमारी (LE-116)", score: "89 / 100", pages: [] },
-        { id: "TST3", branch: "Branch 2", date: "2026-11-25", title: "SSC & Railway Mega Test #04", topper: "सौरभ कुमार (LE-126)", score: "95 / 100", pages: [] },
-        { id: "TST4", branch: "Branch 2", date: "2026-11-18", title: "BSSC Reasoning & Maths Test", topper: "रिया कुमारी (LE-141)", score: "91 / 100", pages: [] }
+        { id: "TST1", branch: "Branch 1", date: "2026-11-24", time: "10:00", title: "Bihar Police Full Mock Test #04", topper: "अमित कुमार (LE-101)", score: "92 / 100", alarmEnabled: false, pages: [] },
+        { id: "TST2", branch: "Branch 2", date: "2026-11-25", time: "10:00", title: "SSC & Railway Mega Test #04", topper: "सौरभ कुमार (LE-126)", score: "95 / 100", alarmEnabled: false, pages: [] }
+      ];
+
+      const tourPhotos = [
+        {
+          id: "TR1",
+          caption: "लक्ष्य एजुकेशन — वार्षिक छात्र सम्मान व प्रेरणा समारोह 2026",
+          date: "2026-10-15",
+          image: "data:image/svg+xml;utf8," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 320"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#0f172a"/><stop offset="100%" stop-color="#1e3a8a"/></linearGradient></defs><rect width="600" height="320" fill="url(#g)"/><circle cx="510" cy="70" r="45" fill="#f59e0b" opacity="0.25"/><text x="300" y="135" fill="#fbbf24" font-size="26" font-weight="bold" text-anchor="middle" font-family="sans-serif">LAKSHYA EDUCATION TOUR</text><text x="300" y="175" fill="#ffffff" font-size="16" text-anchor="middle" font-family="sans-serif">यादगार शैक्षणिक भ्रमण व छात्र समूह (2026)</text><rect x="210" y="205" width="180" height="36" rx="18" fill="#f59e0b"/><text x="300" y="228" fill="#0f172a" font-size="13" font-weight="bold" text-anchor="middle" font-family="sans-serif">📸 नई फ़ोटो अपलोड करें</text></svg>`)
+        }
       ];
 
       return {
         students,
         teachers,
+        batches,
         tests,
+        tourPhotos,
         officeExpense: 18500,
+        broadcastNotice: {
+          text: "सभी स्टूडेंट्स और टीचर्स को सूचित किया जाता है कि कल सुबह अपने निर्धारित समय पर सभी बैच नियमित रूप से चलेंगे एवं साप्ताहिक टेस्ट की तैयारी पूरी रखें।",
+          updatedAt: "आज"
+        },
+        welcomeTemplates: {
+          student: "प्रिय विद्यार्थी,\nहमारे संस्थान में आपका हार्दिक स्वागत है! आपके उज्ज्वल भविष्य एवं सरकारी नौकरी (Bihar Police / SSC / Railway / BSSC) के लक्ष्य को पूरा करने के लिए हमारी पूरी टीम समर्पित है।\n\nमहत्वपूर्ण नियम एवं सुविधाएं:\n1. प्रतिदिन समय पर कक्षा में उपस्थित रहें एवं अनुशासन बनाए रखें।\n2. प्रत्येक रविवार को साप्ताहिक OMR / Mock Test अनिवार्य है।\n3. नियमित नोट्स, डाउट क्लास और लाइब्रेरी मार्गदर्शन उपलब्ध है।",
+          teacher: "आदरणीय शिक्षक महोदय,\nहमारे संस्थान की अनुभवी शिक्षण टीम में आपका हार्दिक स्वागत है! आपके ज्ञान, अनुभव और मार्गदर्शन से हमारे विद्यार्थियों को निश्चित रूप से सफलता मिलेगी।\n\nसंस्थान के प्रमुख निर्देश:\n1. निर्धारित बैच समय से 10 मिनट पूर्व संस्थान में उपस्थित हों।\n2. साप्ताहिक टेस्ट पेपर एवं सिलेबस समय पर पूरा कराएं।\n3. किसी अवकाश की स्थिति में पूर्व सूचना अवश्य दें।"
+        },
         branding: {
           name: "LAKSHYA EDUCATION",
           tagline: "Bihar Police • SSC • Railway • BSSC • BPSC • All Competitive Exams",
@@ -1062,7 +1356,7 @@
       return b === "Branch 1" ? `1. ${info.branch1Name}` : `2. ${info.branch2Name}`;
     }
 
-    // 5. LIVE FIREBASE REALTIME DATABASE SYNC
+    // ==================== FIREBASE CLOUD SYNC ====================
     function initCloudSync() {
       try {
         if (typeof firebase !== "undefined") {
@@ -1075,7 +1369,6 @@
           db.ref(".info/connected").on("value", (snap) => {
             const badge = document.getElementById("cloudBadge");
             if (snap.val() === true) {
-              isCloudConnected = true;
               badge.className = "cursor-pointer px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/40 flex items-center gap-1.5";
               badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span> 🟢 Cloud Live (Sync Active)`;
             } else {
@@ -1089,33 +1382,39 @@
             if (!val || !val.students) {
               rootRef.set(appData);
             } else {
+              const seed = createSeedData();
               const rawTests = Array.isArray(val.tests) ? val.tests : Object.values(val.tests || []);
+              const rawBatches = Array.isArray(val.batches) ? val.batches : Object.values(val.batches || seed.batches);
               appData = {
                 students: Array.isArray(val.students) ? val.students : Object.values(val.students),
                 teachers: Array.isArray(val.teachers) ? val.teachers : Object.values(val.teachers || []),
+                batches: rawBatches.map(b => ({
+                  ...b,
+                  teacherIds: Array.isArray(b.teacherIds) ? b.teacherIds : (b.teacherIds ? Object.values(b.teacherIds) : [])
+                })),
                 tests: rawTests.map(t => ({
                   ...t,
                   pages: Array.isArray(t.pages) ? t.pages : (t.pages ? Object.values(t.pages) : [])
                 })),
+                tourPhotos: Array.isArray(val.tourPhotos) ? val.tourPhotos : (val.tourPhotos ? Object.values(val.tourPhotos) : seed.tourPhotos),
                 officeExpense: val.officeExpense || 18500,
-                branding: val.branding || createSeedData().branding
+                broadcastNotice: val.broadcastNotice || seed.broadcastNotice,
+                welcomeTemplates: val.welcomeTemplates || seed.welcomeTemplates,
+                branding: val.branding || seed.branding
               };
               try { localStorage.setItem("lakshya_backup_data", JSON.stringify(appData)); } catch (e) {}
             }
             renderAll();
-            if (activeStudentIdForPhoto && !document.getElementById("biodataModal").classList.contains("hidden") && !activeEditStudentId) {
-              openBiodata(activeStudentIdForPhoto);
-            }
           });
         }
       } catch (err) {
-        console.error("Firebase init fallback:", err);
         try {
           const cached = localStorage.getItem("lakshya_backup_data");
           if (cached) appData = JSON.parse(cached);
         } catch (e) {}
       }
       renderAll();
+      startAlarmMonitorLoop();
     }
 
     function saveToCloud() {
@@ -1126,7 +1425,97 @@
       renderAll();
     }
 
-    // 6. FULL-YEAR MONTHLY ADMISSION & FEE COLLECTION GRAPH (JAN TO DEC)
+    // ==================== 24-HOUR ADVANCE BLINK & WEB AUDIO BUZZER ENGINE ====================
+    function isTestWithin24Hours(test) {
+      if (!test || !test.alarmEnabled || !test.date) return false;
+      const timeStr = test.time || "10:00";
+      const targetMs = new Date(`${test.date}T${timeStr}:00`).getTime();
+      if (isNaN(targetMs)) return false;
+      const nowMs = Date.now();
+      const diffHours = (targetMs - nowMs) / (1000 * 60 * 60);
+      // Active from 24 hours before exam up to 1 hour after start time
+      return diffHours <= 24 && diffHours >= -1;
+    }
+
+    function playSingleBuzzerBeep() {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sawtooth";
+        osc.frequency.setValueAtTime(880, ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(580, ctx.currentTime + 0.28);
+        gain.gain.setValueAtTime(0.18, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.35);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.36);
+      } catch (e) {}
+    }
+
+    function checkAndTrigger24hAlarms() {
+      const dueTests = (appData.tests || []).filter(t => isTestWithin24Hours(t));
+      const banner = document.getElementById("alarmTopBanner");
+
+      if (!dueTests.length) {
+        banner.classList.add("hidden");
+        stopBuzzerSoundOnly();
+        return;
+      }
+
+      const unsilenced = dueTests.filter(t => !buzzerSilencedMap[t.id]);
+      if (unsilenced.length > 0) {
+        banner.classList.remove("hidden");
+        document.getElementById("alarmBannerDetails").textContent = unsilenced
+          .map(t => `${t.title} (${branchLabel(t.branch)} — ${t.date} ${t.time || '10:00'})`)
+          .join(" | ");
+        if (!buzzerInterval) {
+          playSingleBuzzerBeep();
+          buzzerInterval = setInterval(playSingleBuzzerBeep, 2400);
+        }
+      } else {
+        banner.classList.add("hidden");
+        stopBuzzerSoundOnly();
+      }
+    }
+
+    function stopBuzzerSoundOnly() {
+      if (buzzerInterval) {
+        clearInterval(buzzerInterval);
+        buzzerInterval = null;
+      }
+    }
+
+    function silenceBuzzerAlarm() {
+      (appData.tests || []).forEach(t => {
+        if (isTestWithin24Hours(t)) {
+          buzzerSilencedMap[t.id] = true;
+        }
+      });
+      stopBuzzerSoundOnly();
+      document.getElementById("alarmTopBanner").classList.add("hidden");
+      showToast("🔇 बज़र अलार्म बंद कर दिया गया है!");
+    }
+
+    function toggleTestAlarm(testId) {
+      const t = (appData.tests || []).find(x => x.id === testId);
+      if (!t) return;
+      t.alarmEnabled = !t.alarmEnabled;
+      if (t.alarmEnabled) delete buzzerSilencedMap[t.id];
+      saveToCloud();
+      checkAndTrigger24hAlarms();
+      showToast(t.alarmEnabled ? "🔔 24h पहले बज़र अलार्म ON कर दिया गया!" : "🔕 इस टेस्ट का बज़र अलार्म OFF कर दिया गया!");
+    }
+
+    function startAlarmMonitorLoop() {
+      checkAndTrigger24hAlarms();
+      setInterval(checkAndTrigger24hAlarms, 15000);
+    }
+
+    // ==================== FULL-YEAR GRAPH (JAN TO DEC) ====================
     function renderYearlyGraph() {
       const year = document.getElementById("graphYearFilter")?.value || "2026";
       const br = document.getElementById("graphBranchFilter")?.value || "ALL";
@@ -1139,9 +1528,8 @@
       list.forEach(st => {
         const dStr = st.admissionDate || "2026-04-01";
         const parts = dStr.split("-");
-        const stYear = parts[0];
         const mIdx = parseInt(parts[1], 10) - 1;
-        if (stYear === year && mIdx >= 0 && mIdx < 12) {
+        if (parts[0] === year && mIdx >= 0 && mIdx < 12) {
           monthlyAdmissions[mIdx] += 1;
           monthlyFees[mIdx] += Number(st.paidFee || 0);
         }
@@ -1152,7 +1540,6 @@
       document.getElementById("graphYearSummaryBadge").textContent =
         `वर्ष ${year} कुल एडमिशन: ${totalYearAdm} | कुल फीस जमा: ₹${totalYearFee.toLocaleString("en-IN")}`;
 
-      // Render 12-month mini breakdown pills
       document.getElementById("monthlyBreakdownStrip").innerHTML = MONTH_LABELS.map((m, i) => `
         <div class="bg-slate-50 border border-slate-200/90 rounded-xl p-2 text-center">
           <p class="text-[11px] font-extrabold text-slate-800">${m}</p>
@@ -1162,10 +1549,7 @@
 
       const canvas = document.getElementById("yearlyAdmissionFeeChart");
       if (!canvas || typeof Chart === "undefined") return;
-
-      if (yearlyChartInstance) {
-        yearlyChartInstance.destroy();
-      }
+      if (yearlyChartInstance) yearlyChartInstance.destroy();
 
       yearlyChartInstance = new Chart(canvas.getContext("2d"), {
         data: {
@@ -1192,7 +1576,6 @@
               pointBorderColor: "#1e1b4b",
               pointBorderWidth: 2,
               pointRadius: 5,
-              pointHoverRadius: 7,
               borderWidth: 3,
               tension: 0.32,
               yAxisID: "yAdm",
@@ -1204,35 +1587,13 @@
           responsive: true,
           maintainAspectRatio: false,
           interaction: { mode: "index", intersect: false },
-          plugins: {
-            legend: {
-              position: "top",
-              labels: { font: { family: "'Plus Jakarta Sans', 'Noto Sans Devanagari', sans-serif", weight: "bold", size: 12 } }
-            },
-            tooltip: {
-              callbacks: {
-                label: function(ctx) {
-                  if (ctx.dataset.yAxisID === "yFee") {
-                    return ` जमा फीस: ₹${Number(ctx.raw).toLocaleString("en-IN")}`;
-                  }
-                  return ` नए एडमिशन: ${ctx.raw} स्टूडेंट्स`;
-                }
-              }
-            }
-          },
           scales: {
-            x: {
-              grid: { display: false },
-              ticks: { font: { size: 11, weight: "bold" } }
-            },
+            x: { grid: { display: false }, ticks: { font: { size: 11, weight: "bold" } } },
             yFee: {
               type: "linear",
               position: "left",
               beginAtZero: true,
-              title: { display: true, text: "जमा फीस (₹)", font: { weight: "bold", size: 11 } },
-              ticks: {
-                callback: (val) => "₹" + Number(val).toLocaleString("en-IN")
-              }
+              ticks: { callback: (val) => "₹" + Number(val).toLocaleString("en-IN") }
             },
             yAdm: {
               type: "linear",
@@ -1240,7 +1601,6 @@
               beginAtZero: true,
               suggestedMax: 10,
               grid: { drawOnChartArea: false },
-              title: { display: true, text: "एडमिशन संख्या", font: { weight: "bold", size: 11 } },
               ticks: { stepSize: 1 }
             }
           }
@@ -1248,7 +1608,210 @@
       });
     }
 
-    // 7. BRANDING & SETTINGS
+    // ==================== HOME TOUR GALLERY & 1-CLICK BROADCAST NOTICE ====================
+    function openTourPhotoPrompt() {
+      document.getElementById("tourUploadBox").classList.remove("hidden");
+    }
+
+    async function handleTourPhotoUpload(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      try {
+        const compressed = await compressTestPaperImage(file, 720, 0.75);
+        const caption = document.getElementById("tourCaptionInput").value.trim() || "कोचिंग टूर एवं यादगार पल";
+        if (!appData.tourPhotos) appData.tourPhotos = [];
+        appData.tourPhotos.unshift({
+          id: "TR" + Date.now(),
+          caption,
+          date: new Date().toISOString().slice(0, 10),
+          image: compressed
+        });
+        document.getElementById("tourCaptionInput").value = "";
+        document.getElementById("tourUploadBox").classList.add("hidden");
+        saveToCloud();
+        showToast("📸 कोचिंग टूर की यादगार फ़ोटो होम पेज गैलरी में जुड़ गई!");
+      } catch (e) {
+        showToast("फ़ोटो अपलोड करने में समस्या आई।");
+      }
+      event.target.value = "";
+    }
+
+    function renderTourGallery() {
+      const grid = document.getElementById("tourGalleryGrid");
+      const list = appData.tourPhotos || [];
+      if (!grid) return;
+      grid.innerHTML = list.map(item => `
+        <div class="bg-slate-50 rounded-2xl overflow-hidden border border-slate-200 flex flex-col justify-between">
+          <img src="${item.image}" alt="${item.caption}" class="w-full h-36 object-cover bg-slate-900">
+          <div class="p-2.5 space-y-2">
+            <p class="text-xs font-extrabold text-slate-900 line-clamp-2">${item.caption}</p>
+            <div class="flex items-center justify-between gap-1.5">
+              <span class="text-[10px] text-slate-500 font-bold">📅 ${item.date}</span>
+              <div class="flex items-center gap-1">
+                <button onclick="shareTourMemoryWhatsApp('${item.id}')" class="bg-emerald-600 text-white text-[10px] font-bold px-2 py-1 rounded-lg cursor-pointer">
+                  📲 शेयर
+                </button>
+                <button onclick="deleteTourPhoto('${item.id}')" class="bg-rose-100 text-rose-700 text-[10px] font-bold px-2 py-1 rounded-lg cursor-pointer">
+                  ✕
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>`).join("");
+    }
+
+    function shareTourMemoryWhatsApp(tourId) {
+      const item = (appData.tourPhotos || []).find(x => x.id === tourId);
+      if (!item) return;
+      const info = getBrandInfo();
+      const liveUrl = `${window.location.href.split("?")[0]}?db=${encodeURIComponent(ACTIVE_DB_URL)}`;
+      const msg = encodeURIComponent(`*${info.name} — यादगार पल 📸*\n\n${item.caption} (${item.date})\n\nपूरी गैलरी व लाइव पोर्टल देखने के लिए लिंक खोलें:\n${liveUrl}`);
+      window.open(`https://wa.me/?text=${msg}`, "_blank");
+    }
+
+    function deleteTourPhoto(tourId) {
+      appData.tourPhotos = (appData.tourPhotos || []).filter(x => x.id !== tourId);
+      saveToCloud();
+      showToast("गैलरी से फ़ोटो हटा दी गई।");
+    }
+
+    function renderBroadcastNoticeBox() {
+      const box = document.getElementById("homeBroadcastTextarea");
+      if (box && document.activeElement !== box) {
+        box.value = appData.broadcastNotice?.text || "";
+      }
+      const stCount = (appData.students || []).length;
+      const tcCount = (appData.teachers || []).length;
+      document.getElementById("broadcastLastTime").textContent = `अपडेट: ${appData.broadcastNotice?.updatedAt || "Live"}`;
+      document.getElementById("broadcastTargetCount").textContent =
+        `लक्ष्य प्राप्तकर्ता: ${stCount} स्टूडेंट्स + ${tcCount} टीचर्स (कुल ${stCount + tcCount} सदस्य)`;
+    }
+
+    function saveBroadcastNotice() {
+      const text = document.getElementById("homeBroadcastTextarea").value.trim();
+      if (!text) return;
+      appData.broadcastNotice = {
+        text,
+        updatedAt: new Date().toLocaleTimeString("hi-IN", { hour: "2-digit", minute: "2-digit" })
+      };
+      saveToCloud();
+      showToast("📢 सूचना बोर्ड अपडेट हो गया और सभी डिवाइस पर लाइव सिंक हो गया!");
+    }
+
+    function openOneClickBroadcastModal() {
+      saveBroadcastNotice();
+      const info = getBrandInfo();
+      const msgText = `*${info.name} — आवश्यक सूचना 📢*\n\n${appData.broadcastNotice?.text || ""}`;
+      document.getElementById("broadcastPreviewText").textContent = msgText;
+
+      const encoded = encodeURIComponent(msgText);
+      const teachers = (appData.teachers || []).map(t => ({ name: `${t.name} (Teacher)`, phone: t.phone }));
+      const students = (appData.students || []).map(s => ({ name: `${s.name} (${s.roll})`, phone: s.phone }));
+      const all = [...teachers, ...students];
+
+      document.getElementById("broadcastRecipientList").innerHTML = all.map(m => `
+        <div class="flex items-center justify-between bg-slate-50 px-3 py-2 rounded-xl border text-xs">
+          <span class="font-bold text-slate-800 truncate">${m.name} (${m.phone})</span>
+          <a href="https://wa.me/91${m.phone}?text=${encoded}" target="_blank" class="bg-emerald-600 text-white font-bold px-2.5 py-1 rounded-lg shrink-0">
+            WhatsApp →
+          </a>
+        </div>`).join("");
+
+      document.getElementById("broadcastModal").classList.remove("hidden");
+    }
+
+    function shareBroadcastGroupWhatsApp() {
+      const info = getBrandInfo();
+      const msgText = encodeURIComponent(`*${info.name} — आवश्यक सूचना 📢*\n\n${appData.broadcastNotice?.text || ""}`);
+      window.open(`https://wa.me/?text=${msgText}`, "_blank");
+    }
+
+    function sendSmsAllMembers() {
+      const info = getBrandInfo();
+      const phones = [
+        ...(appData.teachers || []).map(t => t.phone),
+        ...(appData.students || []).map(s => s.phone)
+      ].filter(Boolean).join(",");
+      const body = encodeURIComponent(`${info.name} सूचना: ${appData.broadcastNotice?.text || ""}`);
+      window.location.href = `sms:${phones}?body=${body}`;
+    }
+
+    // ==================== CUSTOMIZABLE HINDI WELCOME KIT PDF ====================
+    function openWelcomeKitPDF(type, person) {
+      currentWelcomeKitPayload = { type, person };
+      const info = getBrandInfo();
+      const initials = info.name.split(" ").map(w => w[0]).join("").slice(0, 2).toUpperCase() || "LE";
+      const wkLogo = document.getElementById("wkLogoBox");
+
+      if (info.logo && info.logo.startsWith("data:image")) {
+        wkLogo.innerHTML = `<img src="${info.logo}" class="w-full h-full object-cover">`;
+      } else {
+        wkLogo.innerHTML = initials;
+      }
+
+      document.getElementById("wkInstituteName").textContent = info.name;
+      document.getElementById("wkInstituteTagline").textContent = info.tagline;
+      document.getElementById("wkSignInstitute").textContent = info.name;
+      document.getElementById("wkIssueDate").textContent = new Date().toLocaleDateString("hi-IN");
+
+      const tpls = appData.welcomeTemplates || createSeedData().welcomeTemplates;
+      const recBox = document.getElementById("wkRecipientBox");
+
+      if (type === "student") {
+        document.getElementById("wkBadgeType").textContent = "STUDENT WELCOME KIT";
+        recBox.innerHTML = `
+          <p><b>विद्यार्थी का नाम:</b> ${person.name} (${person.roll})</p>
+          <p><b>पिता का नाम:</b> ${person.father} | <b>मोबाइल:</b> ${person.phone}</p>
+          <p><b>ब्रांच:</b> ${branchLabel(person.branch)} | <b>बैच:</b> ${person.batch}</p>
+          <p><b>फीस विवरण:</b> कुल ₹${person.totalFee} | जमा ₹${person.paidFee}</p>`;
+        document.getElementById("wkCustomMessageBody").textContent = tpls.student;
+      } else {
+        document.getElementById("wkBadgeType").textContent = "TEACHER WELCOME KIT";
+        recBox.innerHTML = `
+          <p><b>शिक्षक का नाम:</b> ${person.name}</p>
+          <p><b>विषय (Subject):</b> ${person.subject} | <b>मोबाइल:</b> ${person.phone}</p>
+          <p><b>नियुक्त ब्रांच:</b> ${branchLabel(person.branch)}</p>`;
+        document.getElementById("wkCustomMessageBody").textContent = tpls.teacher;
+      }
+
+      document.getElementById("welcomeKitModal").classList.remove("hidden");
+    }
+
+    function shareWelcomeKitWhatsApp() {
+      if (!currentWelcomeKitPayload) return;
+      const { type, person } = currentWelcomeKitPayload;
+      const info = getBrandInfo();
+      const tpls = appData.welcomeTemplates || createSeedData().welcomeTemplates;
+      const bodyText = type === "student" ? tpls.student : tpls.teacher;
+      const msg = encodeURIComponent(
+        `*${info.name} — हिंदी वेलकम किट 🙏*\n\n` +
+        `नाम: *${person.name}*\n` +
+        `ब्रांच: ${branchLabel(person.branch)}\n` +
+        (type === "student" ? `रोल नं.: ${person.roll} | बैच: ${person.batch}\n\n` : `विषय: ${person.subject}\n\n`) +
+        `${bodyText}`
+      );
+      window.open(`https://wa.me/91${person.phone}?text=${msg}`, "_blank");
+    }
+
+    function saveWelcomeKitTemplates(e) {
+      e.preventDefault();
+      appData.welcomeTemplates = {
+        student: document.getElementById("studentWelcomeTplInput").value.trim(),
+        teacher: document.getElementById("teacherWelcomeTplInput").value.trim()
+      };
+      saveToCloud();
+      showToast("📜 हिंदी वेलकम किट टेम्पलेट सेव हो गया!");
+    }
+
+    function previewSampleWelcomeKit() {
+      const sampleSt = (appData.students || [])[0] || {
+        name: "रोहित कुमार", roll: "LE-101", father: "श्री राजेश प्रसाद", phone: "9835010101",
+        branch: "Branch 1", batch: "Bihar Police Target (07:00 AM)", totalFee: 4000, paidFee: 2500
+      };
+      openWelcomeKitPDF("student", sampleSt);
+    }
+
+    // ==================== BRANDING & SETTINGS ====================
     function renderBrandingUI() {
       const info = getBrandInfo();
       document.title = `${info.name} — Executive Management Portal (Cloud Live)`;
@@ -1277,20 +1840,21 @@
       document.getElementById("admRadioB2Text").textContent = `02. ${info.branch2Name}`;
       document.getElementById("optFilterB1").textContent = `1. ${info.branch1Name}`;
       document.getElementById("optFilterB2").textContent = `2. ${info.branch2Name}`;
-      document.getElementById("optTestB1").textContent = `01. ${info.branch1Name} (Branch 1)`;
-      document.getElementById("optTestB2").textContent = `02. ${info.branch2Name} (Branch 2)`;
-      document.getElementById("testsTabHeadingB1").textContent = `ब्रांच 1: ${info.branch1Name} — टेस्ट पेपर व टॉपर्स`;
-      document.getElementById("testsTabHeadingB2").textContent = `ब्रांच 2: ${info.branch2Name} — टेस्ट पेपर व टॉपर्स`;
-      document.getElementById("settingsCloudUrlText").textContent = ACTIVE_DB_URL;
+      document.getElementById("optTestB1").textContent = `01. ${info.branch1Name}`;
+      document.getElementById("optTestB2").textContent = `02. ${info.branch2Name}`;
+      document.getElementById("testsTabHeadingB1").textContent = `ब्रांच 1: ${info.branch1Name} — टेस्ट पेपर व अलार्म`;
+      document.getElementById("testsTabHeadingB2").textContent = `ब्रांच 2: ${info.branch2Name} — टेस्ट पेपर व अलार्म`;
     }
 
     function populateSettingsForm() {
       const info = getBrandInfo();
+      const tpls = appData.welcomeTemplates || createSeedData().welcomeTemplates;
       document.getElementById("brandNameInput").value = info.name;
       document.getElementById("brandTaglineInput").value = info.tagline;
       document.getElementById("brandB1Input").value = info.branch1Name;
       document.getElementById("brandB2Input").value = info.branch2Name;
-      document.getElementById("customDbUrlInput").value = ACTIVE_DB_URL;
+      document.getElementById("studentWelcomeTplInput").value = tpls.student;
+      document.getElementById("teacherWelcomeTplInput").value = tpls.teacher;
       renderBrandingUI();
     }
 
@@ -1302,22 +1866,18 @@
       appData.branding.branch1Name = document.getElementById("brandB1Input").value.trim();
       appData.branding.branch2Name = document.getElementById("brandB2Input").value.trim();
       saveToCloud();
-      showToast("संस्थान का नाम, ब्रांच व लोगो अपडेट हो गया और Live Sync हो गया!");
+      showToast("संस्थान का नाम, ब्रांच व लोगो अपडेट हो गया!");
     }
 
     async function handleLogoUpload(event) {
       const file = event.target.files?.[0];
       if (!file) return;
-      try {
-        const dataUrl = await compressImageToDataURL(file, 200, 0.85);
-        if (!appData.branding) appData.branding = {};
-        appData.branding.logo = dataUrl;
-        saveToCloud();
-        renderBrandingUI();
-        showToast("नया लोगो अपलोड हो गया — अब यह हेडर और सभी ID कार्ड पर दिखेगा!");
-      } catch (err) {
-        showToast("लोगो अपलोड करने में समस्या आई।");
-      }
+      const dataUrl = await compressImageToDataURL(file, 200, 0.85);
+      if (!appData.branding) appData.branding = {};
+      appData.branding.logo = dataUrl;
+      saveToCloud();
+      renderBrandingUI();
+      showToast("नया लोगो अपलोड हो गया!");
       event.target.value = "";
     }
 
@@ -1329,54 +1889,151 @@
       showToast("डिफ़ॉल्ट लोगो रीसेट हो गया!");
     }
 
-    // 8. UNLIMITED PAGES TEST PAPER UPLOAD (PDF + MULTIPLE JPG GALLERY IMAGES) & VIEWER
+    // ==================== BATCH CREATOR & TEACHER ASSIGNMENT ====================
+    function renderBatchesManager() {
+      const grid = document.getElementById("batchesManagerGrid");
+      if (!grid) return;
+      const teachers = appData.teachers || [];
+      grid.innerHTML = (appData.batches || []).map(b => {
+        const assignedNames = (b.teacherIds || [])
+          .map(tid => teachers.find(t => t.id === tid))
+          .filter(Boolean)
+          .map(t => `${t.name} (${t.subject})`);
+        const stCount = (appData.students || []).filter(s => s.batch === b.name).length;
+
+        return `
+          <div class="bg-white rounded-3xl p-5 shadow-sm border border-slate-200 flex flex-col justify-between space-y-3">
+            <div class="space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[11px] font-extrabold bg-amber-100 text-amber-900 px-2.5 py-0.5 rounded-full">${branchLabel(b.branch)}</span>
+                <span class="text-[11px] font-bold bg-emerald-50 text-emerald-700 px-2.5 py-0.5 rounded-full">${stCount} स्टूडेंट्स</span>
+              </div>
+              <h3 class="font-black text-base text-slate-900">${b.name}</h3>
+              <p class="text-xs font-bold text-indigo-700">⏰ समय: ${b.timing}</p>
+              <p class="text-xs text-slate-600">📅 Start: <b>${b.startDate}</b> → End: <b>${b.endDate}</b></p>
+              <div class="bg-slate-50 p-2.5 rounded-xl border border-slate-200 text-xs">
+                <p class="font-extrabold text-slate-700 mb-0.5">👨‍🏫 नियुक्त टीचर्स:</p>
+                <p class="text-slate-600">${assignedNames.length ? assignedNames.join(", ") : "कोई टीचर नहीं चुना गया"}</p>
+              </div>
+            </div>
+            <div class="flex items-center gap-2 pt-2 border-t border-slate-100">
+              <button onclick="shareBatchWhatsApp('${b.id}')" class="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2 rounded-xl text-xs cursor-pointer">
+                📲 शेयर करें
+              </button>
+              <button onclick="openBatchModal(null, '${b.id}')" class="bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold px-3 py-2 rounded-xl text-xs cursor-pointer">
+                ✏️ एडिट
+              </button>
+              <button onclick="deleteBatch('${b.id}')" class="bg-rose-100 hover:bg-rose-200 text-rose-700 font-bold px-2.5 py-2 rounded-xl text-xs cursor-pointer">
+                ✕
+              </button>
+            </div>
+          </div>`;
+      }).join("");
+    }
+
+    function openBatchModal(defaultBranch = null, editBatchId = null) {
+      const existing = editBatchId ? (appData.batches || []).find(b => b.id === editBatchId) : null;
+      document.getElementById("editBatchId").value = existing ? existing.id : "";
+      document.getElementById("batchModalTitle").textContent = existing ? "✏️ बैच विवरण एडिट करें" : "📚 नया बैच बनाएं (Create New Batch)";
+      document.getElementById("batchNameInput").value = existing ? existing.name : "";
+      document.getElementById("batchBranchInput").value = existing ? existing.branch : (defaultBranch || "Branch 1");
+      document.getElementById("batchStartInput").value = existing ? existing.startDate : new Date().toISOString().slice(0, 10);
+      document.getElementById("batchEndInput").value = existing ? existing.endDate : "2027-03-31";
+      document.getElementById("batchTimeInput").value = existing ? existing.timing : "08:00 AM - 10:00 AM";
+
+      const selectedIds = existing ? (existing.teacherIds || []) : [];
+      document.getElementById("batchTeachersCheckboxList").innerHTML = (appData.teachers || []).map(t => `
+        <label class="cursor-pointer flex items-center gap-2 bg-white p-2 rounded-xl border border-slate-200 text-xs">
+          <input type="checkbox" name="batchTeacherChk" value="${t.id}" ${selectedIds.includes(t.id) ? "checked" : ""} class="w-4 h-4 accent-amber-500">
+          <div class="min-w-0">
+            <p class="font-extrabold text-slate-900 truncate">${t.name}</p>
+            <p class="text-[10px] text-slate-500 truncate">${t.subject}</p>
+          </div>
+        </label>`).join("");
+
+      document.getElementById("batchModal").classList.remove("hidden");
+    }
+
+    function submitBatchForm(e) {
+      e.preventDefault();
+      const editId = document.getElementById("editBatchId").value;
+      const checkedTeachers = Array.from(document.querySelectorAll('input[name="batchTeacherChk"]:checked')).map(c => c.value);
+      const payload = {
+        id: editId || ("BAT" + Date.now()),
+        name: document.getElementById("batchNameInput").value.trim(),
+        branch: document.getElementById("batchBranchInput").value,
+        startDate: document.getElementById("batchStartInput").value,
+        endDate: document.getElementById("batchEndInput").value,
+        timing: document.getElementById("batchTimeInput").value.trim(),
+        teacherIds: checkedTeachers
+      };
+
+      if (!appData.batches) appData.batches = [];
+      if (editId) {
+        const idx = appData.batches.findIndex(b => b.id === editId);
+        if (idx !== -1) appData.batches[idx] = payload;
+      } else {
+        appData.batches.unshift(payload);
+      }
+      saveToCloud();
+      closeModal("batchModal");
+      showToast(editId ? "बैच अपडेट हो गया!" : "नया बैच बन गया और Live Sync हो गया!");
+    }
+
+    function shareBatchWhatsApp(batchId) {
+      const b = (appData.batches || []).find(x => x.id === batchId);
+      if (!b) return;
+      const info = getBrandInfo();
+      const teachers = (b.teacherIds || [])
+        .map(tid => (appData.teachers || []).find(t => t.id === tid))
+        .filter(Boolean)
+        .map(t => `${t.name} (${t.subject})`)
+        .join(", ");
+      const msg = encodeURIComponent(
+        `*${info.name} — नया बैच सूचना 📚*\n\n` +
+        `बैच: *${b.name}*\n` +
+        `ब्रांच: ${branchLabel(b.branch)}\n` +
+        `समय: ${b.timing}\n` +
+        `Start Date: ${b.startDate} | End Date: ${b.endDate}\n` +
+        `शिक्षक टीम: ${teachers || "अनुभवी टीम"}\n\n` +
+        `नामांकन के लिए आज ही संपर्क करें!`
+      );
+      window.open(`https://wa.me/?text=${msg}`, "_blank");
+    }
+
+    function deleteBatch(batchId) {
+      appData.batches = (appData.batches || []).filter(b => b.id !== batchId);
+      saveToCloud();
+      showToast("बैच हटा दिया गया।");
+    }
+
+    // ==================== TEST PAPER UPLOAD, EDIT, SHARE & VIEWER ====================
     async function handleTestPaperFiles(event) {
       const files = Array.from(event.target.files || []);
       if (!files.length) return;
-
-      showToast(`${files.length} फ़ाइल प्रोसेस हो रही है, कृपया प्रतीक्षा करें...`);
+      showToast(`${files.length} फ़ाइल प्रोसेस हो रही है...`);
       for (const file of files) {
-        try {
-          if (file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf")) {
-            const pdfDataUrl = await readFileAsDataURL(file);
-            tempTestPages.push({ type: "pdf", name: file.name, data: pdfDataUrl });
-          } else if (file.type.startsWith("image/")) {
-            const imgDataUrl = await compressTestPaperImage(file, 900, 0.72);
-            tempTestPages.push({ type: "image", name: file.name, data: imgDataUrl });
-          }
-        } catch (err) {
-          console.error("File read error:", err);
+        if (file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf")) {
+          const pdfDataUrl = await readFileAsDataURL(file);
+          tempTestPages.push({ type: "pdf", name: file.name, data: pdfDataUrl });
+        } else if (file.type.startsWith("image/")) {
+          const imgDataUrl = await compressTestPaperImage(file, 850, 0.72);
+          tempTestPages.push({ type: "image", name: file.name, data: imgDataUrl });
         }
       }
       renderTempTestPagesPreview();
-      showToast(`कुल ${tempTestPages.length} पेज टेस्ट पेपर में जुड़ गए!`);
       event.target.value = "";
     }
 
     function renderTempTestPagesPreview() {
       document.getElementById("uploadedPagesBadge").textContent = `${tempTestPages.length} पेजेस`;
-      const container = document.getElementById("tempTestPagesPreview");
-      container.innerHTML = tempTestPages.map((p, idx) => {
-        if (p.type === "pdf") {
-          return `
-            <div class="relative bg-rose-100 border border-rose-300 rounded-xl p-2 flex flex-col items-center justify-center text-center h-20">
-              <i class="fa-solid fa-file-pdf text-rose-600 text-2xl"></i>
-              <span class="text-[9px] font-bold text-rose-900 truncate w-full mt-1">${p.name}</span>
-              <button type="button" onclick="removeTempTestPage(${idx})" class="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-slate-900 text-white text-[10px] font-bold cursor-pointer">✕</button>
-            </div>`;
-        }
-        return `
-          <div class="relative rounded-xl overflow-hidden border border-slate-300 h-20 bg-white">
-            <img src="${p.data}" class="w-full h-full object-cover">
-            <span class="absolute bottom-0 left-0 right-0 bg-black/65 text-white text-[9px] text-center font-bold">Page ${idx + 1}</span>
-            <button type="button" onclick="removeTempTestPage(${idx})" class="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-slate-900 text-white text-[10px] font-bold cursor-pointer">✕</button>
-          </div>`;
-      }).join("");
-    }
-
-    function removeTempTestPage(index) {
-      tempTestPages.splice(index, 1);
-      renderTempTestPagesPreview();
+      document.getElementById("tempTestPagesPreview").innerHTML = tempTestPages.map((p, idx) => `
+        <div class="relative rounded-xl overflow-hidden border border-slate-300 h-20 bg-white flex items-center justify-center">
+          ${p.type === "pdf"
+            ? `<div class="text-center p-1"><i class="fa-solid fa-file-pdf text-rose-600 text-xl"></i><p class="text-[8px] font-bold truncate">${p.name}</p></div>`
+            : `<img src="${p.data}" class="w-full h-full object-cover">`}
+          <button type="button" onclick="tempTestPages.splice(${idx},1); renderTempTestPagesPreview();" class="absolute top-0.5 right-0.5 w-5 h-5 rounded-full bg-slate-900 text-white text-[10px] font-bold cursor-pointer">✕</button>
+        </div>`).join("");
     }
 
     function clearTempTestPages() {
@@ -1384,42 +2041,86 @@
       renderTempTestPagesPreview();
     }
 
+    function openTestModal(defaultBranch = null, editTestId = null) {
+      const existing = editTestId ? (appData.tests || []).find(t => t.id === editTestId) : null;
+      document.getElementById("editTestId").value = existing ? existing.id : "";
+      document.getElementById("testModalHeading").textContent = existing ? "✏️ टेस्ट पेपर एडिट करें" : "📄 टेस्ट पेपर अपलोड / शेड्यूल व अलार्म";
+      document.getElementById("testBranch").value = existing ? existing.branch : (defaultBranch || "Branch 1");
+      document.getElementById("testDate").value = existing ? existing.date : new Date().toISOString().slice(0, 10);
+      document.getElementById("testTime").value = existing ? (existing.time || "10:00") : "10:00";
+      document.getElementById("testTitle").value = existing ? existing.title : "";
+      document.getElementById("testTopper").value = existing ? (existing.topper || "") : "";
+      document.getElementById("testScore").value = existing ? (existing.score || "") : "";
+      document.getElementById("testAlarmEnabled").checked = existing ? !!existing.alarmEnabled : true;
+
+      tempTestPages = existing ? (existing.pages || []).slice() : [];
+      renderTempTestPagesPreview();
+      document.getElementById("testModal").classList.remove("hidden");
+    }
+
+    function submitTest(e) {
+      e.preventDefault();
+      const editId = document.getElementById("editTestId").value;
+      const branch = document.getElementById("testBranch").value;
+      const payload = {
+        id: editId || ("TST" + Date.now()),
+        branch,
+        date: document.getElementById("testDate").value,
+        time: document.getElementById("testTime").value || "10:00",
+        title: document.getElementById("testTitle").value.trim(),
+        topper: document.getElementById("testTopper").value.trim(),
+        score: document.getElementById("testScore").value.trim(),
+        alarmEnabled: document.getElementById("testAlarmEnabled").checked,
+        pages: tempTestPages.slice()
+      };
+
+      if (editId) {
+        const idx = (appData.tests || []).findIndex(t => t.id === editId);
+        if (idx !== -1) appData.tests[idx] = payload;
+        delete buzzerSilencedMap[editId];
+      } else {
+        appData.tests.unshift(payload);
+      }
+
+      activeBranchDetailId = branch;
+      tempTestPages = [];
+      saveToCloud();
+      checkAndTrigger24hAlarms();
+      closeModal("testModal");
+      showToast(editId ? "टेस्ट पेपर अपडेट हो गया!" : "टेस्ट पेपर व 24h अलार्म सेट हो गया!");
+    }
+
+    function shareTestWhatsApp(testId) {
+      const t = (appData.tests || []).find(x => x.id === testId);
+      if (!t) return;
+      const info = getBrandInfo();
+      const liveUrl = `${window.location.href.split("?")[0]}?db=${encodeURIComponent(ACTIVE_DB_URL)}`;
+      const msg = encodeURIComponent(
+        `*${info.name} — टेस्ट पेपर सूचना 🏆*\n\n` +
+        `परीक्षा: *${t.title}*\n` +
+        `ब्रांच: ${branchLabel(t.branch)}\n` +
+        `तारीख़ व समय: ${t.date} (${t.time || "10:00"})\n` +
+        (t.topper ? `🥇 टॉपर: ${t.topper} (${t.score})\n` : "") +
+        `पेपर पेजेस: ${(t.pages || []).length} पेजेस\n\n` +
+        `टेस्ट पेपर देखने व डाउनलोड करने के लिए पोर्टल खोलें:\n${liveUrl}`
+      );
+      window.open(`https://wa.me/?text=${msg}`, "_blank");
+    }
+
     function openTestPaperViewer(testId) {
       const test = (appData.tests || []).find(t => t.id === testId);
       if (!test) return;
       currentViewingTest = test;
-
-      document.getElementById("viewerBranchBadge").textContent = `${branchLabel(test.branch)} • तारीख़: ${test.date}`;
+      document.getElementById("viewerBranchBadge").textContent = `${branchLabel(test.branch)} • तारीख़: ${test.date} ${test.time || ""}`;
       document.getElementById("viewerPaperTitle").textContent = `${test.title} (${(test.pages || []).length} पेजेस)`;
 
-      const body = document.getElementById("paperViewerBody");
       const pages = test.pages || [];
-
-      if (!pages.length) {
-        body.innerHTML = `<div class="text-center py-12 text-slate-500 text-sm font-bold">इस टेस्ट के साथ कोई PDF या JPG पेज अपलोड नहीं किया गया है।</div>`;
-      } else {
-        body.innerHTML = pages.map((p, i) => {
-          if (p.type === "pdf") {
-            return `
-              <div class="bg-white rounded-2xl p-3 border border-slate-200 space-y-2">
-                <div class="flex items-center justify-between">
-                  <span class="text-xs font-extrabold text-rose-700"><i class="fa-solid fa-file-pdf mr-1"></i> PDF फ़ाइल: ${p.name || 'Question Paper.pdf'}</span>
-                  <a href="${p.data}" download="${p.name || 'Test_Paper.pdf'}" class="bg-slate-900 text-amber-400 text-[11px] font-bold px-3 py-1 rounded-lg">PDF डाउनलोड</a>
-                </div>
-                <iframe src="${p.data}" class="w-full h-[520px] rounded-xl border"></iframe>
-              </div>`;
-          }
-          return `
-            <div class="bg-white rounded-2xl p-3 border border-slate-200 space-y-2">
-              <div class="flex items-center justify-between">
-                <span class="text-xs font-extrabold text-slate-700">पेज संख्या #${i + 1} (${p.name || 'Page'})</span>
-                <a href="${p.data}" download="Page_${i + 1}_${test.title}.jpg" class="text-xs font-bold text-indigo-600 hover:underline">सेव करें</a>
-              </div>
-              <img src="${p.data}" class="w-full h-auto rounded-xl border border-slate-200">
-            </div>`;
-        }).join("");
-      }
-
+      document.getElementById("paperViewerBody").innerHTML = !pages.length
+        ? `<div class="text-center py-12 text-slate-500 text-sm font-bold">इस टेस्ट के साथ कोई PDF या JPG पेज अपलोड नहीं किया गया है।</div>`
+        : pages.map((p, i) => p.type === "pdf"
+            ? `<div class="bg-white rounded-2xl p-3 border space-y-2"><p class="text-xs font-extrabold text-rose-700">PDF: ${p.name}</p><iframe src="${p.data}" class="w-full h-[500px] rounded-xl border"></iframe></div>`
+            : `<div class="bg-white rounded-2xl p-3 border space-y-2"><p class="text-xs font-extrabold">पेज #${i + 1}</p><img src="${p.data}" class="w-full h-auto rounded-xl border"></div>`
+          ).join("");
       document.getElementById("paperViewerModal").classList.remove("hidden");
     }
 
@@ -1428,15 +2129,44 @@
       currentViewingTest.pages.forEach((p, idx) => {
         const a = document.createElement("a");
         a.href = p.data;
-        a.download = p.name || `${currentViewingTest.title}_Page_${idx + 1}.${p.type === 'pdf' ? 'pdf' : 'jpg'}`;
+        a.download = p.name || `${currentViewingTest.title}_Page_${idx + 1}.${p.type === "pdf" ? "pdf" : "jpg"}`;
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
       });
-      showToast("टेस्ट पेपर डाउनलोड शुरू हो गया!");
     }
 
-    // 9. LIVE CAMERA & GALLERY UPLOAD FOR STUDENTS (ADMISSION + BIODATA)
+    function testItemCardHTML(t) {
+      const pageCount = (t.pages || []).length;
+      const isAlarmActive = isTestWithin24Hours(t);
+      const cardBlinkClass = isAlarmActive ? "blink-alarm-card" : "bg-slate-50 border-amber-200";
+
+      return `
+        <div class="${cardBlinkClass} rounded-2xl p-3.5 border space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <span class="text-[11px] font-bold text-amber-800 bg-amber-100 px-2 py-0.5 rounded-md">📅 ${t.date} • ${t.time || "10:00"}</span>
+              <button onclick="toggleTestAlarm('${t.id}')" class="text-[10px] font-extrabold px-2 py-0.5 rounded-full cursor-pointer ${t.alarmEnabled ? 'bg-rose-600 text-white' : 'bg-slate-200 text-slate-600'}">
+                ${t.alarmEnabled ? '🔔 बज़र ON' : '🔕 बज़र OFF'}
+              </button>
+            </div>
+            ${t.score ? `<span class="px-2.5 py-0.5 rounded-xl bg-slate-900 text-amber-400 font-black text-xs">${t.score}</span>` : ``}
+          </div>
+
+          <div>
+            <p class="font-extrabold text-xs md:text-sm text-slate-900">${t.title}</p>
+            ${t.topper ? `<p class="text-xs text-emerald-700 font-bold mt-0.5">🥇 टॉपर: ${t.topper}</p>` : ``}
+          </div>
+
+          <div class="flex flex-wrap items-center gap-1.5 pt-1 border-t border-slate-200/70">
+            ${pageCount > 0 ? `<button onclick="openTestPaperViewer('${t.id}')" class="bg-indigo-600 text-white text-[11px] font-bold px-2.5 py-1 rounded-lg cursor-pointer">👁️ पेपर (${pageCount})</button>` : ``}
+            <button onclick="openTestModal('${t.branch}', '${t.id}')" class="bg-slate-200 hover:bg-slate-300 text-slate-900 text-[11px] font-bold px-2.5 py-1 rounded-lg cursor-pointer">✏️ एडिट</button>
+            <button onclick="shareTestWhatsApp('${t.id}')" class="bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold px-2.5 py-1 rounded-lg cursor-pointer">📲 शेयर</button>
+          </div>
+        </div>`;
+    }
+
+    // ==================== CAMERA & GALLERY FOR STUDENTS ====================
     function triggerGalleryUpload(studentId) {
       activeStudentIdForPhoto = studentId;
       document.getElementById("studentGalleryInput").click();
@@ -1445,17 +2175,13 @@
     async function handleStudentImageFile(event) {
       const file = event.target.files?.[0];
       if (!file || !activeStudentIdForPhoto) return;
-      try {
-        const dataUrl = await compressImageToDataURL(file, 260, 0.78);
-        const st = (appData.students || []).find(s => s.id === activeStudentIdForPhoto);
-        if (st) {
-          st.photo = dataUrl;
-          saveToCloud();
-          openBiodata(st.id);
-          showToast(`${st.name} की नई फोटो ID कार्ड पर अपडेट हो गई!`);
-        }
-      } catch (err) {
-        showToast("फोटो प्रोसेस करने में दिक्कत आई।");
+      const dataUrl = await compressImageToDataURL(file, 260, 0.78);
+      const st = (appData.students || []).find(s => s.id === activeStudentIdForPhoto);
+      if (st) {
+        st.photo = dataUrl;
+        saveToCloud();
+        openBiodata(st.id);
+        showToast(`${st.name} की फोटो अपडेट हो गई!`);
       }
       event.target.value = "";
     }
@@ -1482,13 +2208,8 @@
     async function handleAdmissionImageFile(event) {
       const file = event.target.files?.[0];
       if (!file) return;
-      try {
-        const compressed = await compressImageToDataURL(file, 260, 0.78);
-        setAdmissionPhotoUI(compressed, "गैलरी फोटो ✓");
-        showToast("एडमिशन फॉर्म में गैलरी फोटो लग गई!");
-      } catch (err) {
-        showToast("फोटो अपलोड नहीं हो सकी।");
-      }
+      const compressed = await compressImageToDataURL(file, 260, 0.78);
+      setAdmissionPhotoUI(compressed, "गैलरी फोटो ✓");
       event.target.value = "";
     }
 
@@ -1498,26 +2219,20 @@
         activeWebcamStream.getTracks().forEach(t => t.stop());
         activeWebcamStream = null;
       }
-      if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
-        activeWebcamStream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: currentFacingMode, width: { ideal: 480 }, height: { ideal: 480 } },
-          audio: false
-        });
-        video.srcObject = activeWebcamStream;
-      } else {
-        throw new Error("WebRTC getUserMedia not available");
-      }
+      activeWebcamStream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: currentFacingMode, width: { ideal: 480 }, height: { ideal: 480 } },
+        audio: false
+      });
+      video.srcObject = activeWebcamStream;
     }
 
     async function openLiveCamera(mode, studentId = null) {
       cameraTargetMode = mode;
       if (studentId) activeStudentIdForPhoto = studentId;
       pendingCapturedDataUrl = "";
-
       document.getElementById("cameraLiveContainer").classList.remove("hidden");
       document.getElementById("cameraReviewContainer").classList.add("hidden");
       document.getElementById("cameraModal").classList.remove("hidden");
-
       try {
         await startWebcamStream();
       } catch (err) {
@@ -1528,32 +2243,21 @@
 
     async function switchWebcamFacingMode() {
       currentFacingMode = currentFacingMode === "user" ? "environment" : "user";
-      try {
-        await startWebcamStream();
-      } catch (err) {
-        showToast("दूसरा कैमरा उपलब्ध नहीं है।");
-      }
+      try { await startWebcamStream(); } catch (e) {}
     }
 
     function fallbackMobileCamera() {
       closeLiveCamera();
-      if (cameraTargetMode === "admission") {
-        document.getElementById("admCamFileInput").click();
-      } else {
-        document.getElementById("studentMobileCamInput").click();
-      }
+      if (cameraTargetMode === "admission") document.getElementById("admCamFileInput").click();
+      else document.getElementById("studentMobileCamInput").click();
     }
 
     async function captureWebcamPreview() {
       const video = document.getElementById("webcamVideo");
-      try {
-        pendingCapturedDataUrl = await compressImageToDataURL(video, 260, 0.78);
-        document.getElementById("capturedSnapshotImg").src = pendingCapturedDataUrl;
-        document.getElementById("cameraLiveContainer").classList.add("hidden");
-        document.getElementById("cameraReviewContainer").classList.remove("hidden");
-      } catch (err) {
-        showToast("कैमरा स्नैपशॉट लेने में समस्या आई।");
-      }
+      pendingCapturedDataUrl = await compressImageToDataURL(video, 260, 0.78);
+      document.getElementById("capturedSnapshotImg").src = pendingCapturedDataUrl;
+      document.getElementById("cameraLiveContainer").classList.add("hidden");
+      document.getElementById("cameraReviewContainer").classList.remove("hidden");
     }
 
     function retakeWebcamSnapshot() {
@@ -1566,17 +2270,14 @@
       if (!pendingCapturedDataUrl) return;
       const finalUrl = pendingCapturedDataUrl;
       closeLiveCamera();
-
       if (cameraTargetMode === "admission") {
         setAdmissionPhotoUI(finalUrl, "कैमरा फोटो ✓");
-        showToast("लाइव कैमरा फोटो एडमिशन फॉर्म में लग गई!");
       } else if (activeStudentIdForPhoto) {
         const st = (appData.students || []).find(s => s.id === activeStudentIdForPhoto);
         if (st) {
           st.photo = finalUrl;
           saveToCloud();
           openBiodata(st.id);
-          showToast(`${st.name} की लाइव कैमरा फोटो ID कार्ड पर सेव हो गई!`);
         }
       }
     }
@@ -1589,34 +2290,36 @@
       document.getElementById("cameraModal").classList.add("hidden");
     }
 
-    // 10. UI RENDERING ENGINE
+    // ==================== MAIN RENDERING ====================
     function renderAll() {
       renderBrandingUI();
       renderKPIsAndBranches();
       renderYearlyGraph();
+      renderTourGallery();
+      renderBroadcastNoticeBox();
       renderBranchDetailWorkspace();
       renderAllStudents();
+      renderBatchesManager();
       renderTeachers();
       renderTestsTab();
       renderFeeLedger();
+      checkAndTrigger24hAlarms();
     }
 
     function renderKPIsAndBranches() {
       const s = appData.students || [];
       const t = appData.teachers || [];
-
       const totalEarning = s.reduce((sum, st) => sum + Number(st.paidFee || 0), 0);
       const totalDue = s.reduce((sum, st) => sum + Math.max(0, Number(st.totalFee || 0) - Number(st.paidFee || 0)), 0);
       const dueStudents = s.filter(st => Number(st.totalFee || 0) > Number(st.paidFee || 0));
       const salaryExpense = t.reduce((sum, tc) => sum + Number(tc.salary || 0), 0);
       const totalExpense = salaryExpense + Number(appData.officeExpense || 18500);
-      const profit = totalEarning - totalExpense;
 
       document.getElementById("kpiEarning").textContent = "₹" + totalEarning.toLocaleString("en-IN");
       document.getElementById("kpiStudentsSub").textContent = `${s.length} सक्रिय स्टूडेंट्स`;
       document.getElementById("kpiExpense").textContent = "₹" + totalExpense.toLocaleString("en-IN");
       document.getElementById("kpiTeachersSub").textContent = `${t.length} टीचर्स + ऑफिस खर्च`;
-      document.getElementById("kpiProfit").textContent = "₹" + profit.toLocaleString("en-IN");
+      document.getElementById("kpiProfit").textContent = "₹" + (totalEarning - totalExpense).toLocaleString("en-IN");
       document.getElementById("kpiDue").textContent = "₹" + totalDue.toLocaleString("en-IN");
       document.getElementById("kpiDueCount").textContent = `${dueStudents.length} स्टूडेंट्स बकाया`;
 
@@ -1631,20 +2334,18 @@
         const girls = list.filter(x => x.gender === "Female").length;
         const total = list.length || 1;
         const boysPct = Math.round((boys / total) * 100);
-        const girlsPct = 100 - boysPct;
         const fee = list.reduce((sum, x) => sum + Number(x.paidFee || 0), 0);
 
         document.getElementById(`${prefix}-total`).textContent = list.length;
         document.getElementById(`${prefix}-boys`).textContent = boys;
         document.getElementById(`${prefix}-girls`).textContent = girls;
         document.getElementById(`${prefix}-boys-pct`).textContent = `Boys: ${boysPct}%`;
-        document.getElementById(`${prefix}-girls-pct`).textContent = `Girls: ${girlsPct}%`;
+        document.getElementById(`${prefix}-girls-pct`).textContent = `Girls: ${100 - boysPct}%`;
         document.getElementById(`${prefix}-fee`).textContent = `जमा फीस: ₹${fee.toLocaleString("en-IN")}`;
         document.getElementById(`${prefix}-bar`).style.width = `${boysPct}%`;
       });
     }
 
-    // Clicking a Branch Card on Home opens that specific Branch's Isolated Workspace
     function openBranchWorkspace(br) {
       activeBranchDetailId = br;
       branchDetailGender = "ALL";
@@ -1674,62 +2375,34 @@
 
       ["ALL", "Male", "Female"].forEach(g => {
         const btn = document.getElementById(`bd-g-${g}`);
-        if (!btn) return;
-        btn.className = branchDetailGender === g
-          ? "px-3 py-1.5 rounded-xl text-xs font-extrabold bg-slate-900 text-amber-400 cursor-pointer"
-          : "px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 cursor-pointer";
+        if (btn) btn.className = branchDetailGender === g ? "px-3 py-1.5 rounded-xl text-xs font-extrabold bg-slate-900 text-amber-400 cursor-pointer" : "px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 text-slate-700 cursor-pointer";
       });
 
-      const branchTeachers = (appData.teachers || []).filter(t => t.branch === activeBranchDetailId);
-      const batches = [
-        "Bihar Police Target (07:00 AM)",
-        "SSC & Railway Foundation (10:00 AM)",
-        "BSSC & BPSC Special (04:00 PM)"
-      ];
-      document.getElementById("bdBatchesList").innerHTML = batches.map(b => {
-        const tList = branchTeachers.filter(t => t.batch === b);
-        const stCount = (appData.students || []).filter(st => st.branch === activeBranchDetailId && st.batch === b).length;
+      const teachers = appData.teachers || [];
+      const branchBatches = (appData.batches || []).filter(b => b.branch === activeBranchDetailId);
+      document.getElementById("bdBatchesList").innerHTML = branchBatches.map(b => {
+        const assigned = (b.teacherIds || []).map(tid => teachers.find(t => t.id === tid)?.name).filter(Boolean).join(", ");
+        const stCount = (appData.students || []).filter(st => st.branch === activeBranchDetailId && st.batch === b.name).length;
         return `
           <div class="bg-slate-50 rounded-xl p-3 border border-slate-200">
             <div class="flex items-center justify-between">
-              <p class="font-extrabold text-xs md:text-sm text-slate-900">${b}</p>
+              <p class="font-extrabold text-xs md:text-sm text-slate-900">${b.name}</p>
               <span class="text-[11px] font-bold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full">${stCount} स्टूडेंट्स</span>
             </div>
-            <p class="text-xs text-slate-600 mt-1">टीचर्स: <b>${tList.map(x => `${x.name} (${x.subject})`).join(", ") || "उपलब्ध"}</b></p>
+            <p class="text-[11px] text-indigo-700 font-bold mt-0.5">⏰ ${b.timing} | 📅 ${b.startDate} से ${b.endDate}</p>
+            <p class="text-xs text-slate-600 mt-1">टीचर्स: <b>${assigned || "उपलब्ध"}</b></p>
           </div>`;
-      }).join("");
+      }).join("") || `<p class="text-xs text-slate-500">इस ब्रांच में कोई बैच नहीं है।</p>`;
 
       const branchTests = (appData.tests || []).filter(t => t.branch === activeBranchDetailId);
       document.getElementById("bdTestsList").innerHTML = branchTests.length
         ? branchTests.map(t => testItemCardHTML(t)).join("")
-        : `<p class="text-xs text-slate-500">इस ब्रांच में अभी कोई टेस्ट पेपर अपलोड नहीं है।</p>`;
+        : `<p class="text-xs text-slate-500">इस ब्रांच में अभी कोई टेस्ट पेपर नहीं है।</p>`;
 
       let stList = (appData.students || []).filter(st => st.branch === activeBranchDetailId);
       if (branchDetailGender !== "ALL") stList = stList.filter(st => st.gender === branchDetailGender);
-      document.getElementById("bdStudentsHeading").textContent = `${bTitle} के स्टूडेंट्स (${stList.length}) — क्लिक करें → बायोडाटा व ID कार्ड`;
+      document.getElementById("bdStudentsHeading").textContent = `${bTitle} के स्टूडेंट्स (${stList.length})`;
       document.getElementById("bdStudentsGrid").innerHTML = stList.map((st, idx) => studentCardHTML(st, idx)).join("");
-    }
-
-    function testItemCardHTML(t) {
-      const pageCount = (t.pages || []).length;
-      const paperBtn = pageCount > 0
-        ? `<button onclick="openTestPaperViewer('${t.id}')" class="bg-indigo-600 hover:bg-indigo-500 text-white text-[11px] font-bold px-2.5 py-1 rounded-lg cursor-pointer shadow-sm">
-             <i class="fa-solid fa-eye mr-1"></i> पेपर देखें (${pageCount} पेज)
-           </button>`
-        : ``;
-
-      return `
-        <div class="bg-slate-50 rounded-xl p-3 border border-amber-200 flex flex-wrap items-center justify-between gap-2">
-          <div class="min-w-0 flex-1">
-            <div class="flex items-center gap-2 flex-wrap">
-              <span class="text-[11px] font-bold text-amber-800 bg-amber-100 px-2 py-0.5 rounded-md">तारीख़: ${t.date}</span>
-              ${paperBtn}
-            </div>
-            <p class="font-extrabold text-xs md:text-sm text-slate-900 mt-1">${t.title}</p>
-            ${t.topper ? `<p class="text-xs text-emerald-700 font-bold mt-0.5">🥇 टॉपर: ${t.topper}</p>` : ``}
-          </div>
-          ${t.score ? `<span class="px-2.5 py-1 rounded-xl bg-slate-900 text-amber-400 font-black text-xs shrink-0">${t.score}</span>` : ``}
-        </div>`;
     }
 
     function studentCardHTML(st, idx) {
@@ -1737,13 +2410,9 @@
       const badge = due > 0
         ? `<span class="text-[11px] font-bold bg-rose-100 text-rose-700 px-2 py-0.5 rounded-full">बकाया ₹${due}</span>`
         : `<span class="text-[11px] font-bold bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded-full">फीस पूर्ण</span>`;
-      const hasRealPhoto = st.photo && st.photo.startsWith("data:image");
       return `
         <div onclick="openBiodata('${st.id}')" class="cursor-pointer bg-slate-50 hover:bg-amber-50/70 border border-slate-200 hover:border-amber-400 rounded-2xl p-3 flex items-center gap-3 transition">
-          <div class="relative shrink-0">
-            <img src="${getStudentPhoto(st, idx)}" class="w-12 h-12 rounded-xl object-cover border border-slate-200 bg-white" alt="${st.name}">
-            ${hasRealPhoto ? `<span class="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-emerald-500 text-white text-[8px] flex items-center justify-center"><i class="fa-solid fa-check"></i></span>` : ``}
-          </div>
+          <img src="${getStudentPhoto(st, idx)}" class="w-12 h-12 rounded-xl object-cover border border-slate-200 bg-white shrink-0" alt="${st.name}">
           <div class="min-w-0 flex-1">
             <div class="flex items-center justify-between gap-1">
               <p class="font-extrabold text-sm text-slate-900 truncate">${st.name}</p>
@@ -1774,52 +2443,41 @@
             <div class="flex-1 min-w-0">
               <div class="flex items-center justify-between gap-1">
                 <h4 class="font-extrabold text-sm text-slate-900 truncate">${t.name}</h4>
-                <span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${t.paid ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}">${t.paid ? 'Salary Paid' : 'Pending'}</span>
+                <span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${t.paid ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}">${t.paid ? 'Paid' : 'Pending'}</span>
               </div>
               <p class="text-xs font-semibold text-indigo-700">${t.subject}</p>
               <p class="text-[11px] text-slate-500 mt-0.5">${branchLabel(t.branch)} • ₹${Number(t.salary).toLocaleString("en-IN")}/माह</p>
             </div>
           </div>
-          <div class="flex items-center gap-2 pt-2 border-t border-slate-100 text-xs">
-            <button onclick="toggleTeacherSalary('${t.id}')" class="flex-1 py-1.5 rounded-xl font-bold cursor-pointer ${t.paid ? 'bg-slate-100 text-slate-700' : 'bg-emerald-600 text-white'}">
-              ${t.paid ? 'Paid ✓' : 'Mark Salary Paid'}
+          <div class="flex items-center gap-1.5 pt-2 border-t border-slate-100 text-xs">
+            <button onclick="openTeacherWelcomeKitById('${t.id}')" class="flex-1 py-1.5 rounded-xl font-bold bg-amber-100 hover:bg-amber-200 text-amber-950 cursor-pointer">
+              📜 वेलकम किट PDF
             </button>
-            <button onclick="toggleTeacherLeave('${t.id}')" class="px-3 py-1.5 rounded-xl font-bold cursor-pointer ${t.onLeave ? 'bg-amber-400 text-slate-950' : 'bg-slate-100 text-slate-700'}">
-              ${t.onLeave ? 'On Leave' : 'Active'}
+            <button onclick="toggleTeacherSalary('${t.id}')" class="px-2.5 py-1.5 rounded-xl font-bold cursor-pointer ${t.paid ? 'bg-slate-100 text-slate-700' : 'bg-emerald-600 text-white'}">
+              ${t.paid ? 'Paid ✓' : 'Pay'}
             </button>
-            <a href="https://wa.me/91${t.phone}" target="_blank" class="px-3 py-1.5 rounded-xl bg-emerald-50 text-emerald-700 font-bold">
+            <a href="https://wa.me/91${t.phone}" target="_blank" class="px-2.5 py-1.5 rounded-xl bg-emerald-50 text-emerald-700 font-bold">
               <i class="fa-brands fa-whatsapp"></i>
             </a>
           </div>
         </div>`).join("");
     }
 
-    function toggleTeacherSalary(tid) {
+    function openTeacherWelcomeKitById(tid) {
       const t = (appData.teachers || []).find(x => x.id === tid);
-      if (t) {
-        t.paid = !t.paid;
-        saveToCloud();
-        showToast(`${t.name} का सैलरी स्टेटस अपडेट हो गया!`);
-      }
+      if (t) openWelcomeKitPDF("teacher", t);
     }
 
-    function toggleTeacherLeave(tid) {
+    function toggleTeacherSalary(tid) {
       const t = (appData.teachers || []).find(x => x.id === tid);
-      if (t) {
-        t.onLeave = !t.onLeave;
-        if (t.onLeave && !t.leaveReason) t.leaveReason = "आकस्मिक अवकाश";
-        saveToCloud();
-        showToast(`${t.name} का उपस्थिति स्टेटस अपडेट हो गया!`);
-      }
+      if (t) { t.paid = !t.paid; saveToCloud(); }
     }
 
     function renderTestsTab() {
       ["Branch 1", "Branch 2"].forEach((br, idx) => {
         const el = document.getElementById(idx === 0 ? "tabTestsBranch1" : "tabTestsBranch2");
         const list = (appData.tests || []).filter(t => t.branch === br);
-        el.innerHTML = list.length
-          ? list.map(t => testItemCardHTML(t)).join("")
-          : `<p class="text-xs text-slate-500">इस ब्रांच में अभी कोई टेस्ट पेपर नहीं है।</p>`;
+        el.innerHTML = list.length ? list.map(t => testItemCardHTML(t)).join("") : `<p class="text-xs text-slate-500">इस ब्रांच में अभी कोई टेस्ट नहीं है।</p>`;
       });
     }
 
@@ -1831,7 +2489,6 @@
             <td class="py-2.5 px-3 font-bold">${st.roll}</td>
             <td class="py-2.5 px-3 font-extrabold text-slate-900">${st.name}</td>
             <td class="py-2.5 px-3">${branchLabel(st.branch)}</td>
-            <td class="py-2.5 px-3 text-slate-500">${st.admissionDate || "-"}</td>
             <td class="py-2.5 px-3 font-bold text-emerald-700">₹${st.paidFee}</td>
             <td class="py-2.5 px-3 font-bold ${due > 0 ? 'text-rose-600' : 'text-slate-400'}">₹${due}</td>
           </tr>`;
@@ -1839,26 +2496,25 @@
       document.getElementById("feeLedgerTable").innerHTML = `
         <table class="w-full text-left border-collapse">
           <thead><tr class="bg-slate-100 text-xs font-extrabold text-slate-700">
-            <th class="py-2.5 px-3">Roll</th><th class="py-2.5 px-3">नाम</th><th class="py-2.5 px-3">ब्रांच</th><th class="py-2.5 px-3">तारीख़</th><th class="py-2.5 px-3">जमा फीस</th><th class="py-2.5 px-3">बकाया</th>
+            <th class="py-2.5 px-3">Roll</th><th class="py-2.5 px-3">नाम</th><th class="py-2.5 px-3">ब्रांच</th><th class="py-2.5 px-3">जमा फीस</th><th class="py-2.5 px-3">बकाया</th>
           </tr></thead>
           <tbody>${rows}</tbody>
         </table>`;
     }
 
     function updateOfficeExpense() {
-      const val = Number(document.getElementById("officeExpenseInput").value || 0);
-      appData.officeExpense = val;
+      appData.officeExpense = Number(document.getElementById("officeExpenseInput").value || 0);
       saveToCloud();
       showToast("ऑफिस खर्च अपडेट हो गया!");
     }
 
-    // 11. MODALS, ADMISSION, BIODATA, EDIT DETAILS & ID CARD
+    // ==================== NAVIGATION & MODALS ====================
     function switchTab(name) {
-      ["home", "branch-detail", "students", "teachers", "tests", "fees", "settings"].forEach(t => {
+      ["home", "branch-detail", "students", "batches", "teachers", "tests", "fees", "settings"].forEach(t => {
         const el = document.getElementById(`view-${t}`);
         if (el) el.classList.toggle("hidden", t !== name);
       });
-      ["home", "students", "teachers", "tests", "fees", "settings"].forEach(t => {
+      ["home", "students", "batches", "teachers", "tests", "fees", "settings"].forEach(t => {
         const btn = document.getElementById(`tab-${t}`);
         if (btn) {
           btn.className = t === name
@@ -1866,12 +2522,8 @@
             : "px-4 py-2 rounded-xl text-slate-300 hover:bg-slate-800 whitespace-nowrap cursor-pointer";
         }
       });
-      if (name === "home") {
-        renderYearlyGraph();
-      }
-      if (name === "settings") {
-        populateSettingsForm();
-      }
+      if (name === "home") renderYearlyGraph();
+      if (name === "settings") populateSettingsForm();
     }
 
     function updateAdmPreviewAvatar() {
@@ -1883,6 +2535,8 @@
     function openAdmissionModal(defaultBranch) {
       clearAdmissionPhoto();
       document.getElementById("admDate").value = new Date().toISOString().slice(0, 10);
+      const batchSel = document.getElementById("admBatch");
+      batchSel.innerHTML = (appData.batches || []).map(b => `<option value="${b.name}">${b.name} (${branchLabel(b.branch)})</option>`).join("");
       if (defaultBranch) {
         const radio = document.querySelector(`input[name="admBranch"][value="${defaultBranch}"]`);
         if (radio) radio.checked = true;
@@ -1923,7 +2577,30 @@
       saveToCloud();
       closeModal("admissionModal");
       e.target.reset();
-      showToast(`${newStudent.name} का एडमिशन व फोटो "${branchLabel(branch)}" में जुड़ गया और ग्राफ अपडेट हो गया!`);
+      openWelcomeKitPDF("student", newStudent);
+    }
+
+    function openNewTeacherModal() {
+      document.getElementById("teacherModal").classList.remove("hidden");
+    }
+
+    function submitNewTeacher(e) {
+      e.preventDefault();
+      const newTeacher = {
+        id: "T" + Date.now(),
+        name: document.getElementById("tchName").value.trim(),
+        subject: document.getElementById("tchSubject").value.trim(),
+        phone: document.getElementById("tchPhone").value.trim(),
+        branch: document.getElementById("tchBranch").value,
+        salary: Number(document.getElementById("tchSalary").value || 12000),
+        paid: true,
+        onLeave: false
+      };
+      appData.teachers.unshift(newTeacher);
+      saveToCloud();
+      closeModal("teacherModal");
+      e.target.reset();
+      openWelcomeKitPDF("teacher", newTeacher);
     }
 
     function openBiodata(studentId) {
@@ -1940,7 +2617,6 @@
       const idLogoHtml = (info.logo && info.logo.startsWith("data:image"))
         ? `<img src="${info.logo}" class="w-9 h-9 rounded-lg object-cover border border-amber-400 bg-white shrink-0">`
         : `<div class="w-9 h-9 rounded-lg bg-amber-400 text-slate-950 font-black text-sm flex items-center justify-center shrink-0">${initials}</div>`;
-
       const msg = encodeURIComponent(`नमस्ते ${st.name} (${st.roll}), ${info.name} - ${branchLabel(st.branch)} की ओर से सूचना: आपकी जमा फीस ₹${st.paidFee} एवं बकाया फीस ₹${due} है।`);
 
       document.getElementById("biodataContent").innerHTML = `
@@ -1952,36 +2628,33 @@
                 <h4 class="font-black text-lg text-slate-900 truncate">${st.name}</h4>
                 <p class="text-xs font-bold text-indigo-700">${st.roll} • ${branchLabel(st.branch)}</p>
                 <div class="flex flex-wrap gap-1.5 mt-2">
-                  <button type="button" onclick="openLiveCamera('biodata', '${st.id}')" class="bg-slate-900 hover:bg-slate-800 text-amber-400 font-bold px-2.5 py-1 rounded-lg text-[11px] cursor-pointer">
-                    <i class="fa-solid fa-camera mr-1"></i> कैमरा से फोटो
-                  </button>
-                  <button type="button" onclick="triggerGalleryUpload('${st.id}')" class="bg-indigo-600 hover:bg-indigo-500 text-white font-bold px-2.5 py-1 rounded-lg text-[11px] cursor-pointer">
-                    <i class="fa-solid fa-image mr-1"></i> गैलरी से फोटो
-                  </button>
+                  <button type="button" onclick="openLiveCamera('biodata', '${st.id}')" class="bg-slate-900 text-amber-400 font-bold px-2.5 py-1 rounded-lg text-[11px] cursor-pointer">📷 कैमरा</button>
+                  <button type="button" onclick="triggerGalleryUpload('${st.id}')" class="bg-indigo-600 text-white font-bold px-2.5 py-1 rounded-lg text-[11px] cursor-pointer">🖼️ गैलरी</button>
                 </div>
               </div>
             </div>
 
             <div class="bg-slate-50 rounded-2xl p-3.5 space-y-1.5 text-xs border">
               <p><b>पिता का नाम:</b> ${st.father}</p>
-              <p><b>लिंग:</b> ${st.gender === "Male" ? "♂ Boy (लड़का)" : "♀ Girl (लड़की)"}</p>
-              <p><b>ब्रांच:</b> ${branchLabel(st.branch)}</p>
-              <p><b>बैच:</b> ${st.batch}</p>
-              <p><b>एडमिशन तारीख़:</b> ${st.admissionDate || "2026-04-01"}</p>
-              <p><b>मोबाइल:</b> ${st.phone}</p>
-              <p><b>पता:</b> ${st.address}</p>
-              <p><b>फीस विवरण:</b> कुल ₹${st.totalFee} | जमा <span class="text-emerald-700 font-bold">₹${st.paidFee}</span> | बकाया <span class="text-rose-600 font-bold">₹${due}</span></p>
+              <p><b>ब्रांच:</b> ${branchLabel(st.branch)} | <b>बैच:</b> ${st.batch}</p>
+              <p><b>मोबाइल:</b> ${st.phone} | <b>पता:</b> ${st.address}</p>
+              <p><b>फीस:</b> कुल ₹${st.totalFee} | जमा <span class="text-emerald-700 font-bold">₹${st.paidFee}</span> | बकाया <span class="text-rose-600 font-bold">₹${due}</span></p>
             </div>
 
-            <button type="button" onclick="openEditStudentForm('${st.id}')" class="w-full bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-300 font-extrabold py-2.5 rounded-xl text-xs cursor-pointer flex items-center justify-center gap-1.5">
-              <i class="fa-solid fa-pen-to-square"></i> बायोडाटा एडिट / अपडेट करें (Edit Details)
-            </button>
-
-            <div class="flex flex-wrap gap-2">
-              <a href="https://wa.me/91${st.phone}?text=${msg}" target="_blank" class="flex-1 text-center bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2.5 rounded-xl text-xs">WhatsApp मैसेज</a>
-              <a href="sms:+91${st.phone}?body=${msg}" class="flex-1 text-center bg-slate-900 hover:bg-slate-800 text-white font-bold py-2.5 rounded-xl text-xs">SMS भेजें</a>
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" onclick="openEditStudentForm('${st.id}')" class="bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-300 font-extrabold py-2 rounded-xl text-xs cursor-pointer">
+                ✏️ विवरण एडिट करें
+              </button>
+              <button type="button" onclick="openStudentWelcomeKitById('${st.id}')" class="bg-amber-100 hover:bg-amber-200 text-amber-950 font-extrabold py-2 rounded-xl text-xs cursor-pointer">
+                📜 वेलकम किट PDF
+              </button>
             </div>
-            ${due > 0 ? `<button type="button" onclick="clearStudentDue('${st.id}')" class="w-full bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold py-2.5 rounded-xl text-xs cursor-pointer">बकाया ₹${due} जमा करें (Mark Paid)</button>` : ``}
+
+            <div class="flex gap-2">
+              <a href="https://wa.me/91${st.phone}?text=${msg}" target="_blank" class="flex-1 text-center bg-emerald-600 text-white font-bold py-2 rounded-xl text-xs">WhatsApp</a>
+              <a href="sms:+91${st.phone}?body=${msg}" class="flex-1 text-center bg-slate-900 text-white font-bold py-2 rounded-xl text-xs">SMS</a>
+            </div>
+            ${due > 0 ? `<button type="button" onclick="clearStudentDue('${st.id}')" class="w-full bg-amber-400 text-slate-950 font-extrabold py-2 rounded-xl text-xs cursor-pointer">बकाया ₹${due} जमा करें</button>` : ``}
           </div>
 
           <div class="space-y-2.5">
@@ -1990,11 +2663,11 @@
                 <div class="flex items-center gap-2.5 min-w-0">
                   ${idLogoHtml}
                   <div class="min-w-0">
-                    <p class="font-black text-sm text-amber-400 tracking-wide uppercase truncate">${info.name}</p>
+                    <p class="font-black text-sm text-amber-400 uppercase truncate">${info.name}</p>
                     <p class="text-[10px] text-slate-300 truncate">${branchLabel(st.branch)}</p>
                   </div>
                 </div>
-                <span class="bg-amber-400 text-slate-950 font-black text-[10px] px-2 py-0.5 rounded shrink-0">ID CARD</span>
+                <span class="bg-amber-400 text-slate-950 font-black text-[10px] px-2 py-0.5 rounded">ID CARD</span>
               </div>
               <div class="flex items-center gap-3 my-3.5">
                 <img src="${photoSrc}" class="w-20 h-20 rounded-xl object-cover border-2 border-amber-400 bg-white shrink-0">
@@ -2003,7 +2676,6 @@
                   <p class="text-amber-300 font-bold">Roll: ${st.roll}</p>
                   <p class="text-slate-300 text-[11px] truncate">पिता: ${st.father}</p>
                   <p class="text-slate-300 text-[11px]">Mob: ${st.phone}</p>
-                  <p class="text-slate-400 text-[10px] truncate">${st.address}</p>
                 </div>
               </div>
               <div class="bg-slate-950/70 rounded-xl px-3 py-1.5 text-[10px] flex justify-between text-amber-300 font-bold">
@@ -2011,123 +2683,40 @@
                 <span>Valid: 2026-27</span>
               </div>
             </div>
-
-            <div class="grid grid-cols-2 gap-2">
-              <button type="button" onclick="openLiveCamera('biodata', '${st.id}')" class="bg-slate-800 hover:bg-slate-700 text-amber-400 font-bold py-2 rounded-xl text-xs cursor-pointer">
-                <i class="fa-solid fa-camera mr-1"></i> कैमरा फोटो
-              </button>
-              <button type="button" onclick="triggerGalleryUpload('${st.id}')" class="bg-slate-200 hover:bg-slate-300 text-slate-900 font-bold py-2 rounded-xl text-xs cursor-pointer">
-                <i class="fa-solid fa-upload mr-1"></i> गैलरी फोटो
-              </button>
-            </div>
-
             <button type="button" onclick="window.print()" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-bold py-2.5 rounded-xl text-xs cursor-pointer shadow">
-              <i class="fa-solid fa-print mr-1"></i> ID कार्ड प्रिंट / PDF डाउनलोड करें
+              🖨️ ID कार्ड प्रिंट / PDF डाउनलोड करें
             </button>
           </div>
         </div>`;
       document.getElementById("biodataModal").classList.remove("hidden");
     }
 
+    function openStudentWelcomeKitById(sid) {
+      const st = (appData.students || []).find(s => s.id === sid);
+      if (st) openWelcomeKitPDF("student", st);
+    }
+
     function openEditStudentForm(studentId) {
       activeEditStudentId = studentId;
-      const idx = (appData.students || []).findIndex(s => s.id === studentId);
-      const st = appData.students[idx];
+      const st = (appData.students || []).find(s => s.id === studentId);
       if (!st) return;
-      const info = getBrandInfo();
-
       document.getElementById("biodataContent").innerHTML = `
-        <form onsubmit="saveEditedStudent(event, '${st.id}')" class="space-y-3.5 text-sm">
-          <div class="flex items-center justify-between bg-amber-50 border border-amber-200 p-3 rounded-2xl">
-            <div class="flex items-center gap-3">
-              <img src="${getStudentPhoto(st, idx)}" class="w-14 h-14 rounded-xl object-cover border-2 border-amber-400 bg-white">
-              <div>
-                <p class="font-extrabold text-slate-900 text-xs">स्टूडेंट बायोडाटा अपडेट करें (${st.roll})</p>
-                <div class="flex gap-1.5 mt-1">
-                  <button type="button" onclick="openLiveCamera('biodata', '${st.id}')" class="bg-slate-900 text-amber-400 font-bold px-2.5 py-1 rounded-lg text-[11px] cursor-pointer">कैमरा फोटो</button>
-                  <button type="button" onclick="triggerGalleryUpload('${st.id}')" class="bg-indigo-600 text-white font-bold px-2.5 py-1 rounded-lg text-[11px] cursor-pointer">गैलरी फोटो</button>
-                </div>
-              </div>
-            </div>
-            <button type="button" onclick="openBiodata('${st.id}')" class="text-xs font-bold text-slate-600 underline cursor-pointer">← वापस</button>
-          </div>
-
+        <form onsubmit="saveEditedStudent(event, '${st.id}')" class="space-y-3 text-sm">
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label class="block font-bold text-xs text-slate-600 mb-1">पूरा नाम *</label>
-              <input id="editName" required type="text" value="${st.name}" class="w-full border border-slate-300 rounded-xl px-3 py-2 font-semibold">
-            </div>
-            <div>
-              <label class="block font-bold text-xs text-slate-600 mb-1">पिता का नाम *</label>
-              <input id="editFather" required type="text" value="${st.father}" class="w-full border border-slate-300 rounded-xl px-3 py-2">
-            </div>
+            <div><label class="block text-xs font-bold mb-1">पूरा नाम</label><input id="editName" required value="${st.name}" class="w-full border rounded-xl px-3 py-2"></div>
+            <div><label class="block text-xs font-bold mb-1">पिता का नाम</label><input id="editFather" required value="${st.father}" class="w-full border rounded-xl px-3 py-2"></div>
           </div>
-
-          <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
-            <div>
-              <label class="block font-bold text-xs text-slate-600 mb-1">रोल नंबर</label>
-              <input id="editRoll" required type="text" value="${st.roll}" class="w-full border border-slate-300 rounded-xl px-3 py-2 font-bold">
-            </div>
-            <div>
-              <label class="block font-bold text-xs text-slate-600 mb-1">लिंग (Boy/Girl)</label>
-              <select id="editGender" class="w-full border border-slate-300 rounded-xl px-3 py-2 font-semibold">
-                <option value="Male" ${st.gender === "Male" ? "selected" : ""}>♂ लड़का (Boy)</option>
-                <option value="Female" ${st.gender === "Female" ? "selected" : ""}>♀ लड़की (Girl)</option>
-              </select>
-            </div>
-            <div class="col-span-2 sm:col-span-1">
-              <label class="block font-bold text-xs text-slate-600 mb-1">एडमिशन तारीख़</label>
-              <input id="editAdmDate" type="date" value="${st.admissionDate || '2026-04-01'}" class="w-full border border-slate-300 rounded-xl px-3 py-2">
-            </div>
-          </div>
-
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label class="block font-bold text-xs text-slate-600 mb-1">ब्रांच (Branch)</label>
-              <select id="editBranch" class="w-full border border-slate-300 rounded-xl px-3 py-2 font-bold">
-                <option value="Branch 1" ${st.branch === "Branch 1" ? "selected" : ""}>01. ${info.branch1Name} (Branch 1)</option>
-                <option value="Branch 2" ${st.branch === "Branch 2" ? "selected" : ""}>02. ${info.branch2Name} (Branch 2)</option>
-              </select>
-            </div>
-            <div>
-              <label class="block font-bold text-xs text-slate-600 mb-1">बैच (Batch)</label>
-              <select id="editBatch" class="w-full border border-slate-300 rounded-xl px-3 py-2 font-semibold">
-                <option value="Bihar Police Target (07:00 AM)" ${st.batch.includes("07:00") ? "selected" : ""}>Bihar Police Target (07:00 AM)</option>
-                <option value="SSC & Railway Foundation (10:00 AM)" ${st.batch.includes("10:00") ? "selected" : ""}>SSC & Railway Foundation (10:00 AM)</option>
-                <option value="BSSC & BPSC Special (04:00 PM)" ${st.batch.includes("04:00") ? "selected" : ""}>BSSC & BPSC Special (04:00 PM)</option>
-              </select>
-            </div>
-          </div>
-
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label class="block font-bold text-xs text-slate-600 mb-1">मोबाइल नंबर *</label>
-              <input id="editPhone" required type="tel" value="${st.phone}" class="w-full border border-slate-300 rounded-xl px-3 py-2">
-            </div>
-            <div>
-              <label class="block font-bold text-xs text-slate-600 mb-1">पता (Address)</label>
-              <input id="editAddress" type="text" value="${st.address}" class="w-full border border-slate-300 rounded-xl px-3 py-2">
-            </div>
-          </div>
-
           <div class="grid grid-cols-2 gap-3">
-            <div>
-              <label class="block font-bold text-xs text-slate-600 mb-1">कुल फीस (₹)</label>
-              <input id="editTotalFee" type="number" value="${st.totalFee}" class="w-full border border-slate-300 rounded-xl px-3 py-2 font-bold">
-            </div>
-            <div>
-              <label class="block font-bold text-xs text-slate-600 mb-1">जमा फीस (₹)</label>
-              <input id="editPaidFee" type="number" value="${st.paidFee}" class="w-full border border-slate-300 rounded-xl px-3 py-2 font-bold text-emerald-700">
-            </div>
+            <div><label class="block text-xs font-bold mb-1">मोबाइल</label><input id="editPhone" required value="${st.phone}" class="w-full border rounded-xl px-3 py-2"></div>
+            <div><label class="block text-xs font-bold mb-1">पता</label><input id="editAddress" value="${st.address}" class="w-full border rounded-xl px-3 py-2"></div>
           </div>
-
-          <div class="flex flex-wrap items-center gap-2 pt-2">
-            <button type="submit" class="flex-1 bg-slate-900 hover:bg-slate-800 text-amber-400 font-extrabold py-3 rounded-2xl shadow cursor-pointer">
-              <i class="fa-solid fa-floppy-disk mr-1"></i> बदलाव सेव करें (Update Live)
-            </button>
-            <button type="button" onclick="deleteStudentRecord('${st.id}')" class="bg-rose-100 hover:bg-rose-200 text-rose-700 font-bold px-4 py-3 rounded-2xl text-xs cursor-pointer">
-              <i class="fa-solid fa-trash mr-1"></i> हटाएं
-            </button>
+          <div class="grid grid-cols-2 gap-3">
+            <div><label class="block text-xs font-bold mb-1">कुल फीस (₹)</label><input id="editTotalFee" type="number" value="${st.totalFee}" class="w-full border rounded-xl px-3 py-2"></div>
+            <div><label class="block text-xs font-bold mb-1">जमा फीस (₹)</label><input id="editPaidFee" type="number" value="${st.paidFee}" class="w-full border rounded-xl px-3 py-2"></div>
+          </div>
+          <div class="flex gap-2">
+            <button type="submit" class="flex-1 bg-slate-900 text-amber-400 font-extrabold py-2.5 rounded-xl cursor-pointer">✅ अपडेट सेव करें</button>
+            <button type="button" onclick="openBiodata('${st.id}')" class="bg-slate-200 px-4 py-2.5 rounded-xl text-xs font-bold cursor-pointer">रद्द</button>
           </div>
         </form>`;
     }
@@ -2136,92 +2725,26 @@
       e.preventDefault();
       const st = (appData.students || []).find(s => s.id === studentId);
       if (!st) return;
-
       st.name = document.getElementById("editName").value.trim();
       st.father = document.getElementById("editFather").value.trim();
-      st.roll = document.getElementById("editRoll").value.trim();
-      st.gender = document.getElementById("editGender").value;
-      st.admissionDate = document.getElementById("editAdmDate").value || st.admissionDate;
       st.phone = document.getElementById("editPhone").value.trim();
-      st.branch = document.getElementById("editBranch").value;
-      st.batch = document.getElementById("editBatch").value;
       st.address = document.getElementById("editAddress").value.trim();
       st.totalFee = Number(document.getElementById("editTotalFee").value || 0);
       st.paidFee = Number(document.getElementById("editPaidFee").value || 0);
-
       activeEditStudentId = null;
       saveToCloud();
       openBiodata(studentId);
-      showToast(`${st.name} का बायोडाटा अपडेट हो गया और सभी फ़ोन में सिंक हो गया!`);
-    }
-
-    function deleteStudentRecord(studentId) {
-      appData.students = (appData.students || []).filter(s => s.id !== studentId);
-      saveToCloud();
-      closeModal("biodataModal");
-      showToast("स्टूडेंट रिकॉर्ड हटा दिया गया!");
+      showToast("बायोडाटा अपडेट हो गया!");
     }
 
     function clearStudentDue(studentId) {
       const st = (appData.students || []).find(s => s.id === studentId);
-      if (st) {
-        st.paidFee = st.totalFee;
-        saveToCloud();
-        openBiodata(studentId);
-        showToast(`${st.name} की बकाया फीस जमा हो गई!`);
-      }
-    }
-
-    function openTestModal(defaultBranch) {
-      tempTestPages = [];
-      renderTempTestPagesPreview();
-      if (defaultBranch) {
-        document.getElementById("testBranch").value = defaultBranch;
-      }
-      document.getElementById("testDate").value = new Date().toISOString().slice(0, 10);
-      document.getElementById("testModal").classList.remove("hidden");
-    }
-
-    function submitTest(e) {
-      e.preventDefault();
-      const branch = document.getElementById("testBranch").value;
-      appData.tests.unshift({
-        id: "TST" + Date.now(),
-        branch,
-        date: document.getElementById("testDate").value,
-        title: document.getElementById("testTitle").value.trim(),
-        topper: document.getElementById("testTopper").value.trim(),
-        score: document.getElementById("testScore").value.trim(),
-        pages: tempTestPages.slice()
-      });
-      activeBranchDetailId = branch;
-      tempTestPages = [];
-      saveToCloud();
-      closeModal("testModal");
-      e.target.reset();
-      showToast(`टेस्ट पेपर (${appData.tests[0].pages.length} पेजेस) "${branchLabel(branch)}" में सेव हो गया!`);
+      if (st) { st.paidFee = st.totalFee; saveToCloud(); openBiodata(studentId); }
     }
 
     function openCloudModal() {
       document.getElementById("cloudModalDetail").innerHTML = `Active Live Database URL:<br><b class="text-emerald-800 break-all">${ACTIVE_DB_URL}</b>`;
-      document.getElementById("modalCustomDbUrlInput").value = ACTIVE_DB_URL;
       document.getElementById("cloudModal").classList.remove("hidden");
-    }
-
-    function saveModalDbUrl() {
-      const val = document.getElementById("modalCustomDbUrlInput").value.trim().replace(/\/$/, "");
-      if (val.startsWith("https://")) {
-        localStorage.setItem("lakshya_custom_db_url", val);
-        location.reload();
-      }
-    }
-
-    function saveCustomDbUrl() {
-      const val = document.getElementById("customDbUrlInput").value.trim().replace(/\/$/, "");
-      if (val.startsWith("https://")) {
-        localStorage.setItem("lakshya_custom_db_url", val);
-        location.reload();
-      }
     }
 
     function resetDemoToCloud() {
@@ -2233,13 +2756,12 @@
 
     function shareClientWhatsApp() {
       const info = getBrandInfo();
-      const baseUrl = window.location.href.split("?")[0];
-      const liveUrl = `${baseUrl}?db=${encodeURIComponent(ACTIVE_DB_URL)}`;
-      const text = encodeURIComponent(`*${info.name} — Live Management Portal*\n\nसभी ब्रांच (${info.branch1Name} और ${info.branch2Name}), स्टूडेंट्स बायोडाटा, फोटो ID कार्ड, टेस्ट पेपर (PDF/JPG) व वार्षिक ग्राफ की लाइव रिपोर्ट देखने के लिए नीचे दिए गए लिंक पर क्लिक करें:\n${liveUrl}`);
+      const liveUrl = `${window.location.href.split("?")[0]}?db=${encodeURIComponent(ACTIVE_DB_URL)}`;
+      const text = encodeURIComponent(`*${info.name} — Live Management Portal*\n\nलाइव डैशबोर्ड, स्टूडेंट्स बायोडाटा, बैच, टेस्ट पेपर व वार्षिक ग्राफ देखने के लिए नीचे दिए गए लिंक पर क्लिक करें:\n${liveUrl}`);
       window.open(`https://wa.me/?text=${text}`, "_blank");
     }
 
-    // Initialize Cloud Sync immediately
+    // Boot Application
     initCloudSync();
   </script>
 </body>
